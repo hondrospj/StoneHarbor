@@ -10,16 +10,81 @@ permissions:
   contents: read
 
 concurrency:
-  group: selected-dashboard-six-hour-chain-v1
+  group: pages
   cancel-in-progress: false
 
 jobs:
+  refresh-pages:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Verify the tide, forecast and Pages safeguards
+        run: |
+          node --test tests/usgs-observations.test.js tests/tide-cycle-events.test.cjs tests/selected-tide-refresh.test.cjs tests/petss-exceedance.test.js tests/dashboard-petss-refresh.test.cjs tests/stone-pages.test.cjs
+          python3 -B -m unittest discover -s tests -p 'test_tide_statistics.py'
+      - name: Build Stone Harbor from the previous archive and reviewed Pages UI
+        shell: bash
+        run: |
+          set -euo pipefail
+          site="$RUNNER_TEMP/stone-dashboard"
+          node tools/stone_pages_site.js stage "$site"
+          node tools/refresh_stone_pages.js "$site"
+          node tools/stone_pages_site.js save "$site" > "$RUNNER_TEMP/stone-files"
+          git add --pathspec-from-file="$RUNNER_TEMP/stone-files"
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Refresh Stone Harbor tide history and PETSS forecast"
+            git push origin HEAD:main
+          fi
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
+        with:
+          path: ${{ runner.temp }}/stone-dashboard
+      - name: Wait for the Pages artifact to be indexed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..12}; do
+            if [ -n "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.name == "github-pages" and .expired == false) | .id')" ]; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+      - name: Compare every live file with the staged release
+        run: node tools/stone_pages_site.js verify "$RUNNER_TEMP/stone-dashboard"
+
   refresh-forecast:
+    if: vars.SHORELYSAFE_CUPAJOE_ENABLED == 'true'
     uses: ./.github/workflows/refresh-dashboard-petss.yml
     secrets: inherit
   refresh-individual-high-tides:
     # Both jobs publish to the same apps. Keep them serial, even if PETSS fails.
     needs: refresh-forecast
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && vars.SHORELYSAFE_CUPAJOE_ENABLED == 'true' }}
     uses: ./.github/workflows/refresh-selected-high-tides.yml
     secrets: inherit

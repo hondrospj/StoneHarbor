@@ -13,6 +13,7 @@ concurrency:
 
 jobs:
   refresh:
+    if: vars.SHORELYSAFE_CUPAJOE_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
