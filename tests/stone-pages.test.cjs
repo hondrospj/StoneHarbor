@@ -81,6 +81,9 @@ test("Pages contains only the reviewed UI and public files, with a narrow write-
   const site = path.join(temp, "site");
   await publication.stage(site);
   for (const directory of ["pages", "data"]) await fs.mkdir(path.join(temp, directory));
+  const html = await fs.readFile(path.join(site, "index.html"), "utf8");
+  assert.ok(html.includes('<link rel="canonical" href="https://hondrospj.github.io/StoneHarbor/">'));
+  assert.doesNotMatch(html, /location\.replace\s*\(|stone-harbor-legacy-redirect|http-equiv=["']refresh/i);
   const saved = await publication.save(site, temp);
   assert.deepEqual(saved.sort(), [...petss.DATA_PATHS, tides.CACHE_PATH, tides.ANNUAL_PATH,
     tides.FUTURE_PATH, "pages/index.html"].sort());
