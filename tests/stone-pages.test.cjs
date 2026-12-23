@@ -111,3 +111,63 @@ test("live verification retries a stale hash and rejects a persistent mismatch",
   await fs.appendFile(path.join(site, "index.html"), "unreviewed changes");
   await assert.rejects(publication.save(site, temp), /reviewed Stone Harbor UI/);
 });
+
+test("main dashboard uses only V41 and clears expired forecasts even if other providers are available", async () => {
+  const vm = require("node:vm");
+  const {webcrypto} = require("node:crypto");
+  const html = await fs.readFile(path.join(__dirname, "../pages/index.html"), "utf8");
+  const load = name => html.match(new RegExp("^(?:async )?function " + name + "\\([^\\n]*\\)\\s*\\{[\\s\\S]*?^}", "m"))[0];
+  const label = {};
+  const requests = [];
+  const origin = "https://hondrospj.github.io/North-Wildwood-floodmapper/data/v41/";
+  const issue = "2026-12-23T06:00:00Z";
+  const start = Date.parse(issue);
+  const hour = 3600000;
+  const csv = ["issue_utc,valid_time_utc,lead_hours,weighted_mean_ft_NAVD88,weighted_p10_ft_NAVD88,weighted_p90_ft_NAVD88",
+    ...Array.from({length:144}, (_, i) => [issue, new Date(start + (i+1)*hour).toISOString(), i+1, 2, 1, 3].join(","))
+  ].join("\n");
+  const manifest = {
+    status:"passed", experimental:true, weather_paths:103, issue_utc:issue, forecast_hours:144,
+    mapForecast:{sourceType:"SHORELYSAFE_V41_WEIGHTED_ECMWF_103_PATHS", stationId:"8535581",
+      usgsGaugeId:"01411360", mapDatum:"NAVD88", sourceCycleUtc:issue},
+    files:{"latest.csv":{sha256:petss.sha256(csv), bytes:Buffer.byteLength(csv)}}
+  };
+  let now = start + 9*hour;
+  const context = vm.createContext({
+    URL, TextDecoder, crypto:webcrypto, location:{hostname:"hondrospj.github.io"},
+    Date:class extends Date { static now(){return now;} },
+    STATE:{}, OFFSET_FROM_MLLW:{NAVD88:-2.66}, console:{warn(){}},
+    renderTimeseries(){}, document:{getElementById:()=>label},
+    async fetchWithTimeout(url) {
+      const address = url.split("?")[0];
+      requests.push(address);
+      return new Response(address.endsWith(".csv") ? csv : JSON.stringify(manifest));
+    }
+  });
+  const functions = ["parseStoneHarborV41", "fetchStoneHarborV41", "showDashboardForecastProvider", "updateForecastTimeseries"];
+  vm.runInContext([...html.match(/^const STONE_HARBOR_V41_.*$/gm), ...functions.map(load)].join("\n"), context);
+  const state = context.STATE;
+  await context.updateForecastTimeseries();
+  assert.equal(label.textContent, "ShorelySafe V41");
+  assert.equal(state.pred72Mllw.length, 144);
+  assert.deepEqual(JSON.parse(JSON.stringify(state.pred72Mllw[0])), {
+    t:"2026-12-23T07:00:00.000Z", ft:4.66, minFt:3.66, maxFt:5.66
+  });
+
+  // A torn release keeps a fresh V41 forecast, never a blended or expired one.
+  manifest.files["latest.csv"].sha256 = "mismatch";
+  await context.updateForecastTimeseries();
+  assert.equal(state.pred72Mllw.length, 144);
+  state.waterForecastProvider = "ShorelySafe V41 + GEFS";
+  await context.updateForecastTimeseries();
+  assert.equal(state.pred72Mllw.length, 0);
+  manifest.files["latest.csv"].sha256 = petss.sha256(csv);
+  await context.updateForecastTimeseries();
+  assert.equal(state.pred72Mllw.length, 144);
+  now = start + 25*hour;
+  await context.updateForecastTimeseries();
+  assert.equal(state.pred72Mllw.length, 0);
+  assert.equal(label.textContent, "Forecast unavailable");
+  assert.deepEqual(requests, Array(5).fill([origin+"latest.json", origin+"latest.csv"]).flat());
+  assert.doesNotMatch(html, /GEFS|GEPS|fetchPETSSForecast|petss_forecast\.json/i);
+});

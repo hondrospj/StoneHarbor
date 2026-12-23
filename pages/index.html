@@ -3690,7 +3690,7 @@ function updateFloodOutlook48(nowMs=Date.now()){
       <div class="event">
         <div class="eventLeft">
           <div class="eventWhen">Forecast unavailable</div>
-          <div class="eventSub">${STATE.petssUnavailableReason || "NOAA/PETSS data did not load"}</div>
+          <div class="eventSub">${STATE.petssUnavailableReason || "Waiting for a current V41 forecast"}</div>
         </div>
         <div class="eventBadge" style="color:var(--muted)">—</div>
       </div>`;
@@ -3874,16 +3874,6 @@ function renderLiveReadingStatus(){
   }
 }
 
-function normalizePetssJsonToPoints(json){
-  const rows = Array.isArray(json?.points) ? json.points : Array.isArray(json) ? json : Array.isArray(json?.data) ? json.data : [];
-  return rows.filter(p => p && typeof p === "object" && !Array.isArray(p)).map(p => {
-    const value = p.source_twl_mean ?? p.twl;
-    const ft = dashboardGaugeNumber(value);
-    return {t:p.t ?? p.time ?? p.validTime, ft, minFt:ft, maxFt:ft};
-  }).filter(p => Number.isFinite(Date.parse(p.t)) && Number.isFinite(p.ft) && Math.abs(p.ft)<100)
-    .sort((a,b) => Date.parse(a.t)-Date.parse(b.t));
-}
-
 const STONE_HARBOR_V41_PROVIDER = "ShorelySafe V41";
 const STONE_HARBOR_V41_PATH = '/north-wildwood/floodmapper/data/v41/';
 const STONE_HARBOR_V41_PAGES = new URL('/North-Wildwood-floodmapper/data/v41/', 'https://hondrospj.github.io').href;
@@ -3956,129 +3946,10 @@ async function fetchStoneHarborV41() {
   return forecasts.filter(Boolean).sort((a, b) => Date.parse(b.issuedTime) - Date.parse(a.issuedTime))[0] ?? null;
 }
 
-const STONE_HARBOR_GEFS_URL =
-  'https://hondrospj.github.io/statewide-service/data/stone_harbor_gefs_mllw.json';
-const STONE_HARBOR_BLEND_PROVIDER = 'ShorelySafe V41 + GEFS';
-const STONE_HARBOR_GEFS_WEIGHT = 0.20;
-
-function blendStoneHarborGEFS(forecast, guidance, now = Date.now()) {
-  const hour = STONE_HARBOR_V41_HOUR_MS;
-  const v41Issue = Date.parse(forecast.issuedTime);
-  const gefsIssue = Date.parse(guidance?.model_time_utc);
-  if (guidance?.schema_version !== 1 || guidance.station_id !== '8535581' ||
-      guidance.gauge_id !== '01411360' || guidance.source !== 'NOAA P-ETSS GEFS' ||
-      guidance.datum !== 'MLLW' || guidance.units !== 'ft' ||
-      !Number.isFinite(gefsIssue) || gefsIssue % (6 * hour) !== 0 ||
-      gefsIssue > now || now - gefsIssue > 24 * hour ||
-      Math.abs(gefsIssue - v41Issue) > 6 * hour || !Array.isArray(guidance.points)) {
-    throw new Error('GEFS guidance has an invalid station, datum, or forecast cycle');
-  }
-  const byTime = new Map(guidance.points.map(({t, twl}, i) => {
-    const time = Date.parse(t);
-    if (time !== gefsIssue + (i + 1) * hour || !Number.isFinite(twl) || twl <= -10 || twl >= 30) {
-      throw new Error('GEFS guidance has an invalid water level or forecast hour');
-    }
-    return [time, twl];
-  }));
-  const points = forecast.points.flatMap(point => {
-    const g = byTime.get(Date.parse(point.t));
-    if (g === undefined) return [];
-    const blend = value => (1 - STONE_HARBOR_GEFS_WEIGHT) * value + STONE_HARBOR_GEFS_WEIGHT * g;
-    return [{...point, ft: blend(point.ft), minFt: blend(point.minFt), maxFt: blend(point.maxFt)}];
-  });
-  if (!points.length || Date.parse(points[0].t) > Math.ceil(now / hour) * hour ||
-      Date.parse(points.at(-1).t) < now + 72 * hour) {
-    throw new Error('V41 and GEFS do not overlap for the next 72 hours');
-  }
-  return {...forecast, points, provider: STONE_HARBOR_BLEND_PROVIDER};
-}
-
-async function fetchStoneHarborGEFS() {
-  const response = await fetchWithTimeout(`${STONE_HARBOR_GEFS_URL}?v=${Date.now()}`, {cache:'no-store'}, 7000);
-  if (!response.ok) throw new Error(`GEFS returned HTTP ${response.status}`);
-  return response.json();
-}
-
-
-async function fetchDashboardWaterForecast() {
-  const forecast = await fetchStoneHarborV41();
-  if (forecast) {
-    try {
-      return blendStoneHarborGEFS(forecast, await fetchStoneHarborGEFS());
-    } catch (error) {
-      console.warn('Stone Harbor GEFS blend unavailable:', error.message);
-      return forecast;
-    }
-  }
-  const fallback = await fetchPETSSForecast_MLLW();
-  const now = Date.now();
-  const issue = Date.parse(fallback.issuedTime);
-  if (!Number.isFinite(issue) || issue > now || now - issue > 24 * STONE_HARBOR_V41_HOUR_MS) {
-    throw new Error('No current V41 or NOAA PETSS forecast');
-  }
-  return {...fallback, provider:'NOAA PETSS fallback'};
-}
-
 function showDashboardForecastProvider(provider) {
   STATE.waterForecastProvider = provider;
   document.getElementById('forecastProvider').textContent = provider || 'Forecast unavailable';
 }
-
-async function fetchPETSSForecast_MLLW(){
-  const errs = [];
-  const requestTime = Date.now();
-  const load = async path => {
-    const response = await fetch(`${path}?v=${requestTime}`, {cache:"no-store", signal:AbortSignal.timeout(7000)});
-    if(!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
-    return response.json();
-  };
-  const metadata = load("data/petss_meta.json").catch(() => null);
-  for(const url of PETSS_JSON_CANDIDATES){
-    try{
-      const json = await load(url);
-      return { ...validatePetssForecast(json, await metadata), urlUsed:url };
-    }catch(error){
-      errs.push(error.message);
-    }
-  }
-  throw new Error("No current NOAA/PETSS forecast is available. " + errs.join(" | "));
-}
-
-function validatePetssForecast(json, meta, nowMs=Date.now()){
-  const points = normalizePetssJsonToPoints(json);
-  if(!points.length) throw new Error("PETSS JSON contained no usable forecast points");
-  if(points.some((point,index) => index > 0 && Date.parse(point.t) === Date.parse(points[index-1].t))){
-    throw new Error("PETSS JSON contained duplicate forecast times");
-  }
-  const lastTime = Date.parse(points.at(-1).t);
-  if(lastTime <= nowMs) throw new Error("Stored PETSS run has expired");
-
-  const runDate = /^petss\.(\d{4})(\d{2})(\d{2})$/.exec(meta?.run_dir);
-  const runHour = /^t(00|06|12|18)z$/.exec(meta?.cycle);
-  const embeddedIssue = json?.model_time_utc || json?.issued_utc || json?.issuedTime;
-  const metadataIssue = meta?.model_time_utc ||
-    (runDate && runHour ? `${runDate[1]}-${runDate[2]}-${runDate[3]}T${runHour[1]}:00:00Z` : null);
-  const issueMs = Date.parse(embeddedIssue || metadataIssue);
-  if(!Number.isFinite(issueMs)) throw new Error("PETSS issue time unavailable");
-  if(!embeddedIssue && meta?.forecast_valid_until_utc && Date.parse(meta.forecast_valid_until_utc) !== lastTime){
-    throw new Error("PETSS points and issuance metadata are from different runs");
-  }
-  const sourceMeta = embeddedIssue ? json : meta;
-  if(sourceMeta?.stid != null && String(sourceMeta.stid) !== PETSS_STATION){
-    throw new Error("PETSS forecast does not match the Stone Harbor station");
-  }
-  if([json?.datum, sourceMeta?.datum].some(datum => datum != null && datum !== "MLLW")){
-    throw new Error("PETSS forecast is not in MLLW");
-  }
-  if(issueMs > nowMs + 5*60000 || nowMs - issueMs > 24*3600000){
-    throw new Error("PETSS issuance is future-dated or stale");
-  }
-  return {issuedTime:new Date(issueMs).toISOString(), points};
-}
-
-
-
-
 
 async function fetchIV({startISO=null,endISO=null,period=null}={}){
   // Use the current USGS Water Data API for live observations. WaterServices is
@@ -8475,20 +8346,18 @@ async function updateObservedTimeseries(){
 async function updateForecastTimeseries(){
   let forecast;
   try{
-    forecast = await fetchDashboardWaterForecast();
+    forecast = await fetchStoneHarborV41();
   }catch(e){
     console.warn("Forecast failed:", e);
   }
   const now = Date.now(), issued = Date.parse(STATE.petssIssuedTime);
   const lastPoint = Date.parse(STATE.pred72Mllw?.at(-1)?.t);
-  const retainedIsCurrent = issued <= now && now - issued <= 24 * STONE_HARBOR_V41_HOUR_MS && lastPoint > now;
-  const sameProvider = forecast?.provider === STATE.waterForecastProvider;
-  const sameOrNewer = Date.parse(forecast?.issuedTime) >= issued;
-  const heldBlend = STATE.waterForecastProvider === STONE_HARBOR_BLEND_PROVIDER &&
+  // A failed refresh may retain only a validated V41 run covering the full outlook.
+  const retainedIsCurrent = STATE.waterForecastProvider === STONE_HARBOR_V41_PROVIDER &&
+    issued <= now && now - issued <= 24 * STONE_HARBOR_V41_HOUR_MS &&
     lastPoint >= now + 72 * STONE_HARBOR_V41_HOUR_MS;
-  const preferredProvider = sameProvider || forecast?.provider === STONE_HARBOR_BLEND_PROVIDER ||
-    (forecast?.provider === STONE_HARBOR_V41_PROVIDER && (!heldBlend || Date.parse(forecast.issuedTime) > issued));
-  if(forecast && (!retainedIsCurrent || (sameOrNewer && preferredProvider))){
+  if(forecast?.provider === STONE_HARBOR_V41_PROVIDER &&
+      (!retainedIsCurrent || Date.parse(forecast.issuedTime) >= issued)){
     showDashboardForecastProvider(forecast.provider);
     STATE.pred72Mllw = forecast.points;
     STATE.petssIssuedTime = forecast.issuedTime;
@@ -8496,7 +8365,7 @@ async function updateForecastTimeseries(){
   }else if(!retainedIsCurrent){
     STATE.pred72Mllw = [];
     STATE.petssIssuedTime = null;
-    STATE.petssUnavailableReason = "Waiting for a current water-level forecast";
+    STATE.petssUnavailableReason = "Waiting for a current V41 forecast";
     showDashboardForecastProvider(null);
   }
   renderTimeseries();
@@ -8929,11 +8798,6 @@ const SEA_LEVEL_JSON_PATH_CANDIDATES = [
   `./data/${SEA_LEVEL_JSON_FILE}`,
   `../data/${SEA_LEVEL_JSON_FILE}`,
   `/data/${SEA_LEVEL_JSON_FILE}`
-];
-const PETSS_STATION = "8535581";
-const PETSS_JSON_CANDIDATES = [
-  "data/petss_forecast.json",
-  `data/petss_forecast_${PETSS_STATION}_mllw.json`
 ];
 const PEAKS_JSON_FILE = "peaks_navd88.json";
 const FLOODMAPPER_V2_PIPELINE = {"releaseVersion":"20261030-individual-high-tides-v3","primaryUsgsGaugeId":"01411360","noaaStationId":"8557380","noaaBiasCorrectionFt":0.064,"crestUsgsStationId":"01411360","sourcePrecedence":["qualified-primary-measured-high-tide","flood-calibrated-noaa-gap-fill","supported-official-crest-for-uncovered-tide"],"countUnit":"individual-high-tide"};

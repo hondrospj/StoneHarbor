@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 "use strict";
 
-// Only the public assets and data from 20f8fec4 plus the reviewed forecast-note
-// index from 789b05f8 without its obsolete redirect belong on Pages. Keep the development index separate.
+// Pages serves the reviewed V41-only dashboard from pages/index.html.
+// The development and Cup A Joe entry point is separate.
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const {setTimeout:delay} = require("node:timers/promises");
@@ -11,7 +11,7 @@ const tides = require("./refresh_selected_high_tides");
 const {validateTides} = require("./refresh_stone_pages");
 const repo = path.resolve(__dirname, "..");
 const origin = "https://hondrospj.github.io/StoneHarbor/";
-const reviewedUI = "777ad4cf9abba572fb8fb448586fbf2ead6cd9d1c92e6444357e92728aee3977";
+const reviewedUI = "307410ff81ede4963f7976db9eeedff6864f22897b529cee9e45d6709e02bab3";
 const generated = [...forecast, ...tides.DATA_PATHS];
 const files = [
   ...generated, "assets/individual-high-tides.js", "assets/shorelysafe",
