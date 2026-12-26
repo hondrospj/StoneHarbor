@@ -2479,6 +2479,16 @@ a.brand *{
       font-display:swap;
       src:url("assets/fonts/inter-4.1-latin.woff2") format("woff2");
     }
+    /* Inter 4.1 from The Inter Project Authors, SIL OFL 1.1. Ship the
+       threshold signs and check mark omitted by the Latin slice. */
+    @font-face{
+      font-family:Inter;
+      font-style:normal;
+      font-weight:100 900;
+      font-display:swap;
+      unicode-range:U+2264-2265,U+2713;
+      src:url("data:font/woff2;base64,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") format("woff2");
+    }
     :root{--dashboard-font:Inter,Arial,Helvetica,sans-serif}
     body,button,select,input,.leaflet-container{font-family:var(--dashboard-font)}
     /* Line metrics for the daily ranges and ≥ symbol must stay constant
@@ -2667,6 +2677,11 @@ a.brand *{
   .dashboardExport .dashboardExportStatus {font-size:12px;flex-basis:74px}
 }
 @media print {.dashboardExport {display:none}}
+    @media(min-width:1121px){
+      .top .brand{flex-shrink:0}
+      .top .brand .kicker{line-height:1.4}
+      .top .topRight{flex:1 1 auto;flex-wrap:wrap}
+    }
   </style>
 </head>
 
