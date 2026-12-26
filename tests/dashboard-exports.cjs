@@ -107,15 +107,78 @@ async function run(browser,mobile) {
     isMobile:mobile && engine!=='firefox', hasTouch:mobile, deviceScaleFactor:mobile?2:1
   });
   try {
-    await context.route('**/*',fixture);
+    // Hold the real forecast request until observations have rendered. This
+    // fixture rejects forecast requests, so settling must re-enable export.
+    let release, releaseHistory, rejectHistory=false;
+    const historyGate=new Promise(done=>{releaseHistory=done;});
+    const forecastGate=new Promise(done=>{release=done;});
+    await context.route('**/*',async route=>{
+      if(/v41|gefs/i.test(new URL(route.request().url()).pathname)) await forecastGate;
+      if(new URL(route.request().url()).pathname.endsWith('/peaks_navd88.json')){
+        await historyGate;
+        if(rejectHistory) return route.fulfill({status:503,body:'{}'});
+      }
+      return fixture(route);
+    });
     const page=await context.newPage();
     const errors=[],files=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('download',d=>files.push(d.suggestedFilename()));
     await page.clock.setFixedTime(new Date(now));
     await page.goto(origin,{waitUntil:'domcontentloaded'});
+    const waterButtons=page.locator('#dashboardExport-tsChart button');
+    const liveButton=page.locator('#dashboardExport-liveConditionsCard button');
+    try{
+      await page.waitForFunction(()=>window.Chart?.getChart('tsChart')?.data.datasets[0]?.data.some(Number.isFinite));
+      const disabled=()=>waterButtons.evaluateAll(buttons=>buttons.map(b=>b.disabled));
+      assert.deepEqual(await disabled(),[true,true],'A missing forecast cannot be exported while loading');
+      assert.ok(await liveButton.isDisabled());
+      assert.match(await page.locator('#dashboardExport-tsChart [role=status]').innerText(),/Loading/);
+      const toggle=page.locator('#tsAnnualForecastToggle');
+      await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+      assert.deepEqual(await disabled(),[false,false],'Explicit observations-only view remains downloadable');
+      assert.ok(await liveButton.isDisabled(),'The live outlook still requires a forecast');
+      await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+      assert.deepEqual(await disabled(),[true,true],'Restoring the pending forecast must restore the guard');
+      assert.equal(files.length,0);
+    }finally{release();}
+    // Annual forecast controls can build an interim chart from fallback
+    // years alone. No linked export may run until the archive settles.
+    const archiveButtons=page.locator(['annualChart','monthAvgChart','doyCumChart','historicTable']
+      .map(id=>'#dashboardExport-'+id+' button').join(','));
+    const archiveDisabled=()=>archiveButtons.evaluateAll(buttons=>buttons.map(b=>b.disabled));
+    const annualForecast=page.locator('#annualPredictionToggle');
+    const annualModerate=page.locator('#annualViewSeg [data-val=moderate]');
+    try{
+      await annualForecast.click();
+      await annualModerate.click();
+      await page.locator('#monthViewSeg [data-val=major]').click();
+      await page.locator('#histLimit').selectOption('25');
+      await page.locator('#applyBtn').click();
+      assert.equal(await page.evaluate(()=>!!window.dashboardExportRows),false);
+      assert.equal(await annualModerate.getAttribute('aria-pressed'),'true');
+      assert.deepEqual(await archiveDisabled(),Array(7).fill(true));
+      assert.match(await page.locator('#dashboardExport-annualChart [role=status]').innerText(),/Loading/);
+      await page.locator('#histLimit').selectOption('10');
+      await annualForecast.click();
+      assert.deepEqual(await archiveDisabled(),Array(7).fill(true));
+      assert.equal(files.length,0);
+    }finally{releaseHistory();}
+    await page.waitForFunction(()=>[...document.querySelectorAll('#dashboardExport-tsChart button,#dashboardExport-liveConditionsCard button')]
+      .every(button=>!button.disabled));
     await page.waitForFunction(ids=>window.dashboardExportRows?.length &&
       ids.every(id=>window.Chart?.getChart(id)?.data.datasets.some(ds=>ds.data.some(Number.isFinite))),charts);
+    await page.waitForFunction(()=>!document.querySelector('#dashboardExport-annualChart button').disabled);
+    assert.deepEqual(await archiveDisabled(),Array(7).fill(false));
+    assert.deepEqual(await page.evaluate(()=>['annualChart','monthAvgChart'].map(id=>{
+      const chart=Chart.getChart(id);
+      return [0,1,2].map(i=>chart.isDatasetVisible(i));
+    })),[[false,true,false],[false,false,true]],'Filters chosen before history loaded must survive rendering');
+    await page.locator('#annualViewSeg [data-val=total]').click();
+    await page.locator('#monthViewSeg [data-val=total]').click();
+    await page.evaluate(()=>window.scrollTo(0,0));
     if(mobile){
       const targets=await page.evaluate(()=>[...document.querySelectorAll('#datumSelect,#annualYearPicker,.historicControls input,.historicControls select')]
         .filter(el=>el.getBoundingClientRect().width>0)
@@ -259,6 +322,26 @@ async function run(browser,mobile) {
     await click(button('historicTable','csv'));
     await page.locator('#dashboardExport-historicTable [role=status][data-error]').waitFor();
     assert.equal(files.length,prior,'empty filter produced a download');
+    // A settled failure must not leave usable fallback forecasts locked,
+    // or expose unavailable historical matches as if they had loaded.
+    if(!mobile){
+      rejectHistory=true;
+      await page.reload({waitUntil:'domcontentloaded'});
+      await page.waitForFunction(()=>/unavailable/i.test(document.getElementById('histMeta').textContent));
+      await page.waitForFunction(()=>window.Chart?.getChart('tsChart'));
+      await annualForecast.click();
+      await annualModerate.click();
+      assert.deepEqual(await archiveDisabled(),Array(7).fill(false));
+      const fallback=await save('annualChart');
+      assert.ok(fallback[0].some(h=>h.includes('Moderate')));
+      assert.ok(fallback[0].every(h=>!/Minor|Major/.test(h)));
+      assert.ok(fallback.some(row=>row.some(value=>/^Forecast ·/.test(value))));
+      assert.equal(await page.evaluate(()=>dashboardHistoryReady()),false);
+      const failures=files.length;
+      await click(button('historicTable','csv'));
+      await page.locator('#dashboardExport-historicTable [role=status][data-error]').waitFor();
+      assert.equal(files.length,failures,'Unavailable history must not export a fabricated record');
+    }
     assert.deepEqual(errors,[]);
     console.log('PASS',town,engine,viewport.width,files.length,'downloads');
   } finally {
