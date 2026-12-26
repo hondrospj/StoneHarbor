@@ -141,6 +141,11 @@ test("Pages contains only the reviewed UI and public files, with a narrow write-
     tides.FUTURE_PATH, "pages/index.html"].sort());
   assert.deepEqual(await fs.readFile(path.join(temp, "pages/index.html")),
     await fs.readFile(path.join(__dirname, "../pages/index.html")));
+  // A verified projection can change without approving an unrelated UI edit.
+  await fs.writeFile(path.join(site, "index.html"), html + "<!-- unreviewed change -->");
+  await assert.rejects(publication.save(site, temp), /reviewed Stone Harbor UI/);
+  assert.equal(await fs.readFile(path.join(temp, "pages/index.html"), "utf8"), html);
+  await fs.writeFile(path.join(site, "index.html"), html);
   await fs.writeFile(path.join(site, "tools.js"), "private implementation");
   await assert.rejects(publication.save(site, temp), /Unexpected Pages artifact/);
 });

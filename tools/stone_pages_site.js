@@ -13,7 +13,8 @@ const history = require("../assets/individual-high-tides");
 const {validateTides} = require("./refresh_stone_pages");
 const repo = path.resolve(__dirname, "..");
 const origin = "https://hondrospj.github.io/StoneHarbor/";
-const reviewedUI = "02b4eb0ceb24fff36e47e3e99af16f02db456b652b4f6a29f97d29eee9a41a07";
+// Pin the complete reviewed Pages UI, excluding only the generated projection assignment.
+const reviewedUI = "c8d86c85f1c2cf5f74fbe98ffa303b2f1043a84f132d93361add1c39531fcefa";
 const generated = [...forecast, ...tides.DATA_PATHS];
 const mirror = "data/dashboard_tides.json";
 const directories = [
