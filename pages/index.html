@@ -2587,7 +2587,7 @@ a.brand *{
 
       
       <div class="panel">
-        <div class="panelTitle">Flood outlook (Next 72 Hours)</div>
+        <div class="panelTitle">Flood outlook (144-hour run)</div>
 
         <div class="outlookTop" aria-label="Total flood hours by type">
           <div class="miniStat">
@@ -3782,7 +3782,7 @@ function updateFloodOutlook48(nowMs=Date.now()){
   }
 
   const t0 = nowMs;
-  const t1 = nowMs + 72 * 3600 * 1000;
+  const t1 = Date.parse(pred.at(-1).t);
 
   const rawPts = pred
     .map(p=>{
@@ -3818,7 +3818,7 @@ function updateFloodOutlook48(nowMs=Date.now()){
       <div class="event">
         <div class="eventLeft">
           <div class="eventWhen">${hasFullCoverage ? "No flood periods forecast" : "No flood periods in available forecast"}</div>
-          <div class="eventSub">${hasFullCoverage ? "Next 72 hours stay flooding free" : coverageNote}</div>
+          <div class="eventSub">${hasFullCoverage ? "No flooding in the remaining forecast" : coverageNote}</div>
         </div>
         <div class="eventBadge" style="color:var(--ok)">Below</div>
       </div>`;
@@ -3989,7 +3989,7 @@ function parseStoneHarborV41(manifest, csv, nowMs = Date.now()) {
   if (manifest?.status !== 'passed' || manifest.experimental !== true || manifest.weather_paths !== 103 ||
       map?.sourceType !== 'SHORELYSAFE_V41_WEIGHTED_ECMWF_103_PATHS' || map.stationId !== '8535581' ||
       map.usgsGaugeId !== '01411360' || map.mapDatum !== 'NAVD88' || Date.parse(map.sourceCycleUtc) !== issue ||
-      !Number.isFinite(issue) || issue % (6 * hour) !== 0 || issue > nowMs || nowMs - issue > 24 * hour) {
+      !Number.isFinite(issue) || issue % (6 * hour) !== 0 || issue > nowMs || nowMs - issue > 18 * hour) {
     throw new Error('Stone Harbor V41 forecast failed its station, datum, or issue checks');
   }
   const [headers, ...lines] = csv.trim().split(/\r?\n/);
@@ -4015,8 +4015,8 @@ function parseStoneHarborV41(manifest, csv, nowMs = Date.now()) {
     const [ft, minFt, maxFt] = values.map(value => value - OFFSET_FROM_MLLW.NAVD88);
     return {t, ft, minFt, maxFt};
   });
-  if (Date.parse(points.at(-1).t) < nowMs + 72 * hour) throw new Error('Stone Harbor V41 has under 72 hours remaining');
-  return {points, issuedTime:new Date(issue).toISOString(), provider:STONE_HARBOR_V41_PROVIDER};
+  // Verify the entire checksummed release first. Keep leads 1–144 for all four cycles.
+  return {points:points.slice(0, 144), issuedTime:new Date(issue).toISOString(), provider:STONE_HARBOR_V41_PROVIDER};
 }
 
 async function fetchStoneHarborV41() {
@@ -6269,7 +6269,7 @@ function updateTsAnnualForecastChartFromState(){
 
 function buildTimeseriesSamples(nowMs, observations, forecast, forecastEnabled, cachedHighs){
   const obsStartMs = nowMs - 24*HOUR_MS;
-  const forecastEndMs = nowMs + 72*HOUR_MS;
+  const forecastEndMs = Date.parse(forecast?.at(-1)?.t) || nowMs;
   const obsMap = new Map();
   for(const p of observations){
     const t = Date.parse(p.t);
@@ -8643,6 +8643,16 @@ async function updateObservedTimeseries(){
   renderTimeseries();
 }
 
+let forecastExpiryTimer;
+function clearExpiredWaterForecast() {
+  const issued = Date.parse(STATE.petssIssuedTime);
+  if (!Number.isFinite(issued) || Date.now() - issued <= 18 * STONE_HARBOR_V41_HOUR_MS) return;
+  STATE.pred72Mllw = [];
+  STATE.petssIssuedTime = null;
+  STATE.petssUnavailableReason = "Waiting for a current V41 forecast";
+  showDashboardForecastProvider(null);
+  renderTimeseries();
+}
 async function updateForecastTimeseries(){
   let forecast;
   try{
@@ -8654,14 +8664,17 @@ async function updateForecastTimeseries(){
   const lastPoint = Date.parse(STATE.pred72Mllw?.at(-1)?.t);
   // A failed refresh may retain only a validated V41 run covering the full outlook.
   const retainedIsCurrent = STATE.waterForecastProvider === STONE_HARBOR_V41_PROVIDER &&
-    issued <= now && now - issued <= 24 * STONE_HARBOR_V41_HOUR_MS &&
-    lastPoint >= now + 72 * STONE_HARBOR_V41_HOUR_MS;
+    issued <= now && now - issued <= 18 * STONE_HARBOR_V41_HOUR_MS &&
+    STATE.pred72Mllw?.length === 144 && lastPoint === issued + 144 * STONE_HARBOR_V41_HOUR_MS;
   if(forecast?.provider === STONE_HARBOR_V41_PROVIDER &&
       (!retainedIsCurrent || Date.parse(forecast.issuedTime) >= issued)){
     showDashboardForecastProvider(forecast.provider);
     STATE.pred72Mllw = forecast.points;
     STATE.petssIssuedTime = forecast.issuedTime;
     STATE.petssUnavailableReason = null;
+    clearTimeout(forecastExpiryTimer);
+    forecastExpiryTimer = setTimeout(clearExpiredWaterForecast,
+      Date.parse(forecast.issuedTime) + 18 * STONE_HARBOR_V41_HOUR_MS - now + 1);
   }else if(!retainedIsCurrent){
     STATE.pred72Mllw = [];
     STATE.petssIssuedTime = null;
@@ -9284,6 +9297,13 @@ boot().catch(err=>{
 });
 
 
+function resumeDashboard() {
+  if (document.hidden) return;
+  clearExpiredWaterForecast();
+  refreshDashboard();
+}
+document.addEventListener("visibilitychange", resumeDashboard);
+window.addEventListener("pageshow", event => { if (event.persisted) resumeDashboard(); });
 setInterval(refreshDashboard, 5*60*1000);
 
     
@@ -9699,7 +9719,7 @@ setInterval(refreshDashboard, 5*60*1000);
     {
       title:()=>"Read today's conditions first",
       needle:"Live conditions",
-      body:()=>"<p>See the latest measured level and today's range on the left, with forecast flood periods for the next 72 hours on the right. Minor, Moderate, and Major describe impact categories—not water depth.</p>"
+      body:()=>"<p>See the latest measured level and today's range on the left, with forecast flood periods through hour 144 of the model run on the right. Minor, Moderate, and Major describe impact categories—not water depth.</p>"
     },
     {
       title:()=>"Follow observations and predictions",

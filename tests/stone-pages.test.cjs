@@ -188,11 +188,13 @@ test("main dashboard uses only V41 and clears expired forecasts even if other pr
       usgsGaugeId:"01411360", mapDatum:"NAVD88", sourceCycleUtc:issue},
     files:{"latest.csv":{sha256:petss.sha256(csv), bytes:Buffer.byteLength(csv)}}
   };
-  let now = start + 9*hour;
+  let now = start + 9*hour, expire;
   const context = vm.createContext({
     URL, TextDecoder, crypto:webcrypto, location:{hostname:"hondrospj.github.io"},
     Date:class extends Date { static now(){return now;} },
     STATE:{}, OFFSET_FROM_MLLW:{NAVD88:-2.66}, console:{warn(){}},
+    setTimeout(action, delay){ assert.equal(delay, 9*hour + 1); expire = action; return 1; },
+    clearTimeout(){ expire = null; },
     renderTimeseries(){}, document:{getElementById:()=>label},
     async fetchWithTimeout(url) {
       const address = url.split("?")[0];
@@ -200,8 +202,8 @@ test("main dashboard uses only V41 and clears expired forecasts even if other pr
       return new Response(address.endsWith(".csv") ? csv : JSON.stringify(manifest));
     }
   });
-  const functions = ["parseStoneHarborV41", "fetchStoneHarborV41", "showDashboardForecastProvider", "updateForecastTimeseries"];
-  vm.runInContext([...html.match(/^const STONE_HARBOR_V41_.*$/gm), ...functions.map(load)].join("\n"), context);
+  const functions = ["clearExpiredWaterForecast", "parseStoneHarborV41", "fetchStoneHarborV41", "showDashboardForecastProvider", "updateForecastTimeseries"];
+  vm.runInContext(["let forecastExpiryTimer;", ...html.match(/^const STONE_HARBOR_V41_.*$/gm), ...functions.map(load)].join("\n"), context);
   const state = context.STATE;
   await context.updateForecastTimeseries();
   assert.equal(label.textContent, "ShorelySafe V41");
@@ -220,7 +222,10 @@ test("main dashboard uses only V41 and clears expired forecasts even if other pr
   manifest.files["latest.csv"].sha256 = petss.sha256(csv);
   await context.updateForecastTimeseries();
   assert.equal(state.pred72Mllw.length, 144);
-  now = start + 25*hour;
+  now = start + 18*hour + 1;
+  expire();
+  assert.equal(state.pred72Mllw.length, 0);
+  assert.equal(label.textContent, "Forecast unavailable");
   await context.updateForecastTimeseries();
   assert.equal(state.pred72Mllw.length, 0);
   assert.equal(label.textContent, "Forecast unavailable");
