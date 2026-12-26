@@ -4277,13 +4277,32 @@ const STONE_HARBOR_V41_PAGES = new URL('/North-Wildwood-floodmapper/data/v41/', 
 
 const STONE_HARBOR_V41_HOUR_MS = 3600000;
 
+function consistentV41(record) {
+  if (!record || record.variant != null || record.issued_crest_hold != null ||
+      (record.replay != null && record.replay !== false) ||
+      (record.physical_paths != null && record.physical_paths !== 103)) return false;
+  // Older V41 envelopes identify the fixed model by source and path count.
+  // When they also declare weights, reject any contradictory product mix.
+  const products = ["ifs", "eps", "aifs", "aifs_ens"];
+  return [record.family_weights, record.v41_family_weights].every(weights =>
+    weights == null || (Object.keys(weights).length === 4 &&
+      products.every(product => weights[product] === 0.25)));
+}
+
 function parseStoneHarborV41(manifest, csv, nowMs = Date.now()) {
   const map = manifest?.mapForecast;
   const issue = Date.parse(manifest?.issue_utc);
   const hour = STONE_HARBOR_V41_HOUR_MS;
-  if (manifest?.status !== 'passed' || manifest.experimental !== true || manifest.weather_paths !== 103 ||
+  if (!consistentV41(manifest) || !consistentV41(map) ||
+      manifest.status !== 'passed' || manifest.experimental !== true || manifest.weather_paths !== 103 ||
+      map.weatherPaths !== 103 || map.sourceDatum !== 'MLLW' || map.experimental !== true ||
+      map.sourceCsvSha256 !== manifest.files?.['latest.csv']?.sha256 ||
+      !/^[0-9a-f]{64}$/.test(map.sourceCsvSha256) ||
+      (map.hours != null && (![97, 144].includes(map.hours.length) ||
+        !['mean','lowEnd','highEnd'].every(k => map.scenarioForecasts?.[k]?.hours?.length === map.hours.length))) ||
       map?.sourceType !== 'SHORELYSAFE_V41_WEIGHTED_ECMWF_103_PATHS' || map.stationId !== '8535581' ||
       map.usgsGaugeId !== '01411360' || map.mapDatum !== 'NAVD88' || Date.parse(map.sourceCycleUtc) !== issue ||
+      !(Date.parse(map.issuedUtc) >= issue && Date.parse(map.issuedUtc) <= nowMs + 300000) ||
       !Number.isFinite(issue) || issue % (6 * hour) !== 0 || issue > nowMs || nowMs - issue > 18 * hour) {
     throw new Error('Stone Harbor V41 forecast failed its station, datum, or issue checks');
   }

@@ -190,6 +190,8 @@ test("main dashboard uses only V41 and clears expired forecasts even if other pr
   const manifest = {
     status:"passed", experimental:true, weather_paths:103, issue_utc:issue, forecast_hours:144,
     mapForecast:{sourceType:"SHORELYSAFE_V41_WEIGHTED_ECMWF_103_PATHS", stationId:"8535581",
+      sourceCsvSha256:petss.sha256(csv), sourceDatum:"MLLW", experimental:true, weatherPaths:103,
+      issuedUtc:new Date(start+8*hour).toISOString(),
       usgsGaugeId:"01411360", mapDatum:"NAVD88", sourceCycleUtc:issue},
     files:{"latest.csv":{sha256:petss.sha256(csv), bytes:Buffer.byteLength(csv)}}
   };
@@ -207,7 +209,7 @@ test("main dashboard uses only V41 and clears expired forecasts even if other pr
       return new Response(address.endsWith(".csv") ? csv : JSON.stringify(manifest));
     }
   });
-  const functions = ["clearExpiredWaterForecast", "parseStoneHarborV41", "fetchStoneHarborV41", "showDashboardForecastProvider", "updateForecastTimeseries"];
+  const functions = ["clearExpiredWaterForecast", "consistentV41", "parseStoneHarborV41", "fetchStoneHarborV41", "showDashboardForecastProvider", "updateForecastTimeseries"];
   vm.runInContext(["let forecastExpiryTimer;", ...html.match(/^const STONE_HARBOR_V41_.*$/gm), ...functions.map(load)].join("\n"), context);
   const state = context.STATE;
   await context.updateForecastTimeseries();
@@ -216,6 +218,20 @@ test("main dashboard uses only V41 and clears expired forecasts even if other pr
   assert.deepEqual(JSON.parse(JSON.stringify(state.pred72Mllw[0])), {
     t:"2026-12-23T07:00:00.000Z", ft:4.66, minFt:3.66, maxFt:5.66
   });
+
+  for (const update of [
+    m => m.variant="geps20", m => m.mapForecast.variant="geps20",
+    m => m.mapForecast.replay=true, m => m.mapForecast.issued_crest_hold={},
+    m => m.mapForecast.weatherPaths=124, m => m.mapForecast.physical_paths=124,
+    m => m.mapForecast.sourceCsvSha256="0".repeat(64), m => m.mapForecast.sourceDatum="wrong",
+    m => m.mapForecast.issuedUtc=new Date(start+10*hour).toISOString(),
+    m => m.mapForecast.family_weights={ifs:.25, eps:.25, aifs:.25, geps:.25},
+    m => m.family_weights={ifs:.1, eps:.4, aifs:.25, aifs_ens:.25}
+  ]) {
+    const candidate = structuredClone(manifest);
+    update(candidate);
+    assert.throws(() => context.parseStoneHarborV41(candidate, csv, now), /failed its station/);
+  }
 
   // A torn release keeps a fresh V41 forecast, never a blended or expired one.
   manifest.files["latest.csv"].sha256 = "mismatch";
