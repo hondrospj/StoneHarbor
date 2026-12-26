@@ -5,24 +5,55 @@
 // The development and Cup A Joe entry point is separate.
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const {isDeepStrictEqual} = require("node:util");
 const {setTimeout:delay} = require("node:timers/promises");
 const {sha256, DATA_PATHS:forecast} = require("./refresh_dashboard_petss");
 const tides = require("./refresh_selected_high_tides");
+const history = require("../assets/individual-high-tides");
 const {validateTides} = require("./refresh_stone_pages");
 const repo = path.resolve(__dirname, "..");
 const origin = "https://hondrospj.github.io/StoneHarbor/";
-const reviewedUI = "307410ff81ede4963f7976db9eeedff6864f22897b529cee9e45d6709e02bab3";
+const reviewedUI = "2c53d0fcb7deafe3fa59abe3232ed09035a4f0d38c7be850705367a0a71c1f60";
 const generated = [...forecast, ...tides.DATA_PATHS];
+const mirror = "data/dashboard_tides.json";
 const files = [
-  ...generated, "assets/individual-high-tides.js", "assets/shorelysafe",
+  ...generated, mirror, "assets/chart.umd.js", "assets/chart-license.txt", "assets/individual-high-tides.js", "assets/shorelysafe",
   tides.PROJECTIONS_PATH, "data/experimental_petss_guidance.json", "data/fresh_primary_audit.json",
   "data/gauge_pipeline_v2.json", "data/high_tide_provenance.json", "data/official_thresholds.json",
   "data/sealevel.json"
 ];
 const tracked = name => name === "index.html" ? "pages/index.html" : name;
 
-async function validateSite(site) {
+// The archive remains authoritative. Normalize and sort at publication instead
+// of repeating that work in every browser. Repeated attribution/quality fields
+// share a profile, and timestamps use offsets from the event's local date
+// interpreted at UTC midnight. No time-zone conversion or level rounding here.
+function packDashboardTides(cache) {
+  const {events, ...metadata} = cache;
+  const normalized = history.normalizeCache(cache, {primaryAgency:"USGS"});
+  if (events.length !== normalized.length || !events.length)
+    throw new Error("Refusing to omit invalid or duplicate tide cycles from the dashboard.");
+  const profiles = [], indices = new Map();
+  const rows = normalized.map(event => {
+    const {t, ft, localDate, y, m, d, crest, windowStart, windowEnd, cycleId, ...profile} = event;
+    const key = JSON.stringify(profile);
+    if (!indices.has(key)) indices.set(key, profiles.push(profile) - 1);
+    const day = Date.parse(localDate);
+    const seconds = date => date == null ? null : (Date.parse(date) - day) / 1000;
+    const row = [day / 86400000, ft, indices.get(key), t == null ? null : Date.parse(t) - day,
+      seconds(crest), seconds(windowStart), seconds(windowEnd)];
+    if (cycleId !== cache.clockStation + "@" + crest) row.push(cycleId);
+    return row;
+  });
+  const packed = {...metadata, format:history.DASHBOARD_FORMAT, profiles, count:rows.length, events:rows};
+  if (!isDeepStrictEqual(history.decodeDashboardTides(packed), {...metadata, events:normalized}))
+    throw new Error("Dashboard tide conversion changed a normalized history field.");
+  return packed;
+}
+
+async function validateSite(site, mode) {
   const expected = new Set(["assets", "data", ...files]);
+  if (mode === "stage") expected.delete(mirror);
   for (const name of await fs.readdir(site, {recursive:true})) {
     if (!expected.delete(name)) throw new Error("Unexpected Pages artifact entry: " + name);
     const stat = await fs.lstat(path.join(site, name));
@@ -33,29 +64,37 @@ async function validateSite(site) {
   if (expected.size) throw new Error("Missing Pages content: " + [...expected].join(", "));
   const inputs = new Map();
   for (const name of tides.INPUT_PATHS) inputs.set(name, await fs.readFile(path.join(site, name)));
-  if (sha256(validateTides(inputs).ui) !== reviewedUI)
+  const {cache, ui} = validateTides(inputs);
+  if (sha256(ui) !== reviewedUI)
     throw new Error("The reviewed Stone Harbor UI changed outside the embedded projections.");
+  const bytes = Buffer.from(JSON.stringify(packDashboardTides(cache)));
+  const target = path.join(site, mirror);
+  if (mode === "stage") await fs.writeFile(target, bytes, {flag:"wx"});
+  if (mode === "save") await fs.writeFile(target, bytes);
+  if (!bytes.equals(await fs.readFile(target)))
+    throw new Error("The dashboard tide mirror does not match the validated archive.");
 }
 
 async function stage(site, source = repo) {
   await fs.mkdir(site);
   for (const folder of ["assets", "data"]) await fs.mkdir(path.join(site, folder));
   for (const name of files) {
+    if (name === mirror) continue;
     const input = path.join(source, tracked(name));
     if (!(await fs.lstat(input)).isFile()) throw new Error("Expected regular source: " + tracked(name));
     await fs.copyFile(input, path.join(site, name));
   }
-  await validateSite(site);
+  await validateSite(site, "stage");
 }
 
 async function save(site, source = repo) {
-  await validateSite(site);
+  await validateSite(site, "save");
   for (const name of generated) await fs.copyFile(path.join(site, name), path.join(source, tracked(name)));
   return generated.map(tracked);
 }
 
 async function verify(site, {fetchImpl = fetch, attempts = 10, retryMs = 15000} = {}) {
-  await validateSite(site);
+  await validateSite(site, "verify");
   const pending = new Map();
   for (const name of files) pending.set(name, sha256(await fs.readFile(path.join(site, name))));
   pending.set("", pending.get("index.html"));
@@ -76,7 +115,7 @@ async function verify(site, {fetchImpl = fetch, attempts = 10, retryMs = 15000} 
   throw new Error("Pages verification failed: " + [...pending.keys()].map(name => name || "/").join(", "));
 }
 
-module.exports = {files, stage, save, verify};
+module.exports = {files, stage, save, verify, packDashboardTides};
 if (require.main === module) {
   const [command, site] = process.argv.slice(2);
   if (!site || !["stage", "save", "verify"].includes(command))

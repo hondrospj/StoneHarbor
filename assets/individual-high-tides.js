@@ -7,6 +7,7 @@
   "use strict";
   const COUNT_UNIT = "individual-high-tide";
   const METHOD = "individual_high_tides_v3";
+  const DASHBOARD_FORMAT = "stone-harbor-dashboard-tides-v1";
   const DATE = /^\d{4}-\d{2}-\d{2}$/;
   const localFormatter = new Intl.DateTimeFormat("en-CA", {
     timeZone:"America/New_York", year:"numeric", month:"2-digit", day:"2-digit"
@@ -18,7 +19,9 @@
   function parts(event){
     const explicit = String(event?.localDate || "");
     if(DATE.test(explicit)){
-      const [year,month,day] = explicit.split("-").map(Number);
+      const year = Number(explicit.slice(0,4)), month = Number(explicit.slice(5,7)), day = Number(explicit.slice(8));
+      // Every month includes days 1–28. Check boundary days against the calendar.
+      if(year>=100 && month>=1 && month<=12 && day>=1 && day<=28) return {year,month,day};
       const date = new Date(Date.UTC(year,month-1,day));
       if(date.getUTCFullYear() !== year || date.getUTCMonth()+1 !== month || date.getUTCDate() !== day) return null;
       return {year,month,day};
@@ -30,7 +33,9 @@
     return {year:Number(values.year),month:Number(values.month),day:Number(values.day)};
   }
   function localDate(event){
-    const p = parts(event);
+    return formatDay(parts(event));
+  }
+  function formatDay(p){
     return p ? `${p.year}-${String(p.month).padStart(2,"0")}-${String(p.day).padStart(2,"0")}` : "";
   }
   // A date anchor is used only for sorting; it is never stored as an observed timestamp.
@@ -68,12 +73,83 @@
       const p = parts(row), ft = number(row?.ft);
       if(!p || !Number.isFinite(ft)) return null;
       const timeUnknown = Boolean(row.timeUnknown);
-      const t = timeUnknown ? null : row.t && Number.isFinite(Date.parse(row.t)) ? new Date(row.t).toISOString() : null;
-      return {...row, t, ft, y:p.year, m:p.month, d:p.day, localDate:localDate(row),
+      const ms = !timeUnknown && row.t ? Date.parse(row.t) : NaN;
+      const t = Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+      return {...row, t, ft, y:p.year, m:p.month, d:p.day, localDate:formatDay(p),
         timeUnknown, historyAgency:String(row.historyAgency || options.primaryAgency || "").toUpperCase(),
         source:row.historySource ?? row.source ?? "JSON"};
     }).filter(Boolean);
     return canonicalEvents(events,options);
+  }
+  // Pages ships the validated, sorted output of normalizeCache. Reject a bad
+  // mirror as a unit so the caller can fall back to the complete v3 archive.
+  function decodeDashboardTides(json){
+    const invalid = () => { throw new Error("Invalid Stone Harbor dashboard tide mirror."); };
+    const coverageOK = (rows, monthly) => Array.isArray(rows) && rows.length > 0 && rows.every(row =>
+      Number.isInteger(row?.year) && (!monthly || (Number.isInteger(row.month) && row.month >= 1 && row.month <= 12)) &&
+      Number.isInteger(row.expectedCycles) && Number.isInteger(row.acceptedCycles) &&
+      row.acceptedCycles >= 0 && row.expectedCycles >= row.acceptedCycles);
+    if(json?.format !== DASHBOARD_FORMAT || json.method !== METHOD || json.countUnit !== COUNT_UNIT ||
+       json.site !== "01411360" || json.parameterCd !== "72279" || json.datum !== "NAVD88" || json.clockStation !== "8557380" ||
+       !Number.isFinite(Date.parse(json.generatedAt)) || !Number.isFinite(Date.parse(json.lastProcessedISO)) ||
+       !Number.isFinite(Date.parse(json.lastCompletedWindowEnd)) ||
+       !coverageOK(json.coverage,false) || !coverageOK(json.monthlyCoverage,true) ||
+       !Array.isArray(json.events) || !json.count || json.events.length !== json.count || !Array.isArray(json.profiles)) invalid();
+    const {format, profiles, count, events:rows, ...metadata} = json;
+    for(const p of profiles){
+      if(!p || p.legacyDailyPeak || (p.kind !== "HighTide" && p.kind !== "OfficialCrest") ||
+         !["USGS","NOAA"].includes(p.historyAgency) || !["primary","backup","official-crest"].includes(p.sourceRole) ||
+         typeof p.modelEligible !== "boolean" || typeof p.timeUnknown !== "boolean" ||
+         ((p.kind === "OfficialCrest" || p.timeUnknown) && !p.officialCrestOnly && !p.officialCrestOverride)) invalid();
+    }
+    const cycles = new Set();
+    let previous = Infinity;
+    // Reuse formatted days and times across the archive. Most timestamps
+    // fall on minute or half-minute boundaries.
+    const dates = new Map(), clocks = new Map();
+    function dayText(day){
+      if(!dates.has(day)) dates.set(day, new Date(day * 86400000).toISOString().slice(0,10));
+      return dates.get(day);
+    }
+    function stamp(day, offset, measured=false){
+      if(offset === null) return null;
+      const delta = Math.floor(offset/86400000);
+      const clock = offset - delta*86400000;
+      const key = measured ? clock + 86400000 : clock;
+      if(!clocks.has(key)){
+        const iso = new Date(clock).toISOString();
+        clocks.set(key, measured ? iso.slice(10) : iso.slice(10,19) + "Z");
+      }
+      return dayText(day + delta) + clocks.get(key);
+    }
+    const events = rows.map(row => {
+      // [epoch day, NAVD88 ft, profile, observed ms, crest s, window start s,
+      //  window end s, optional nonstandard cycle ID]. All offsets are UTC.
+      if(!Array.isArray(row) || (row.length !== 7 && row.length !== 8)) invalid();
+      const [day, ft, index, ms, center, start, end, id] = row;
+      if(!Number.isInteger(day) || Math.abs(day) > 100000 || !Number.isFinite(ft) || Math.abs(ft) >= 100 ||
+         !Number.isInteger(index) || !profiles[index]) invalid();
+      const profile = profiles[index];
+      if(profile.timeUnknown ? ms !== null : !Number.isInteger(ms) || ms < 0 || ms >= 172800000) invalid();
+      if(center === null ? (!profile.officialCrestOnly || start !== null || end !== null) :
+         !Number.isInteger(center) || !Number.isInteger(start) || !Number.isInteger(end) ||
+         start >= center || end <= center || start < -86400 || end > 172800) invalid();
+      const midnight = day * 86400000;
+      const time = midnight + (ms ?? 43200000);
+
+      const crest = stamp(day,center === null ? null : center * 1000);
+      const cycleId = row.length === 8 ? id : json.clockStation + "@" + crest;
+      if(typeof cycleId !== "string" || !cycleId.trim() || (!crest && !id) ||
+         cycles.has(cycleId) || time > previous) invalid();
+      cycles.add(cycleId);
+      previous = time;
+      const localDate = dayText(day);
+      return {...profile, cycleId, ft, t:stamp(day,ms,true), crest,
+        windowStart:start === null ? null : stamp(day,start * 1000),
+        windowEnd:end === null ? null : stamp(day,end * 1000), localDate,
+        y:Number(localDate.slice(0,4)), m:Number(localDate.slice(5,7)), d:Number(localDate.slice(8))};
+    });
+    return {...metadata, events};
   }
   function yearCounts(events, year, threshold){
     const counts = {minor:0,moderate:0,major:0};
@@ -173,5 +249,5 @@
     return {meanRaw:draws*probability,low:q.p05,high:q.p95,median:q.p50,draws,trainingYears,sourceHighTides:byMonth.reduce((sum,a)=>sum+a.length,0)};
   }
 
-  return {COUNT_UNIT,METHOD,parts,localDate,sortTime,canonicalEvents,normalizeCache,yearCounts,calendarIndex365,dailyCounts,monthlyAverages,fitEvents,binomialQuantiles,annualForecast};
+  return {COUNT_UNIT,METHOD,DASHBOARD_FORMAT,decodeDashboardTides,parts,localDate,sortTime,canonicalEvents,normalizeCache,yearCounts,calendarIndex365,dailyCounts,monthlyAverages,fitEvents,binomialQuantiles,annualForecast};
 });

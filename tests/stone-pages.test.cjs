@@ -8,6 +8,8 @@ const pages = require("../tools/refresh_stone_pages");
 const tides = require("../tools/refresh_selected_high_tides");
 const petss = require("../tools/refresh_dashboard_petss");
 const publication = require("../tools/stone_pages_site");
+const history = require("../assets/individual-high-tides");
+const mirror = "data/dashboard_tides.json";
 
 const day = 86400000;
 const cursor = "2026-11-04T05:12:00Z";
@@ -60,6 +62,51 @@ test("wrong forecast stations or vertical datums fail closed", () => {
   assert.throws(() => pages.validateForecastSeed({...meta, datum:"NAVD88"}), /datum/);
 });
 
+test("the compact Pages archive preserves every normalized tide and all history calculations", async () => {
+  const original = await fs.readFile(path.join(__dirname, "..", tides.CACHE_PATH));
+  const cache = JSON.parse(original);
+  const wire = JSON.stringify(publication.packDashboardTides(cache));
+  const actual = history.decodeDashboardTides(JSON.parse(wire));
+  const expected = {...cache, events:history.normalizeCache(cache, {primaryAgency:"USGS"})};
+  assert.ok(Buffer.byteLength(wire) < original.length / 4);
+  assert.equal(actual.events.length, cache.events.length);
+  assert.deepEqual(actual, expected);
+  assert.ok(actual.events.some(e => e.timeUnknown && e.officialCrestOnly && e.t === null));
+
+  const projections = JSON.parse(await fs.readFile(path.join(__dirname, "..", tides.PROJECTIONS_PATH)));
+  const trend = projections.baseline?.trendFtPerYear ?? projections.observedTrendFtPerYear;
+  assert.ok(Number.isFinite(trend));
+  function statistics({events, coverage, monthlyCoverage, thresholdsNAVD88:threshold, lastCompletedWindowEnd, generatedAt}) {
+    const years = Map.groupBy(events, event => event.y);
+    return {
+      ranked:[...events].reverse().sort((a,b) => b.ft - a.ft).map(event => event.cycleId),
+      daily:history.dailyCounts(events, threshold.minorLow),
+      totals:Array.from(years, ([year, rows]) => [year, history.yearCounts(rows, year, threshold)]),
+      averages:history.monthlyAverages(events, monthlyCoverage, threshold, new Date(generatedAt), lastCompletedWindowEnd),
+      forecast:history.annualForecast(events, coverage, monthlyCoverage, 2026, trend, threshold)
+    };
+  }
+  const results = statistics(actual);
+  assert.ok(results.forecast?.sourceHighTides > 0);
+  assert.deepEqual(results, statistics(expected));
+});
+
+test("reject malformed dashboard history instead of silently dropping or inventing cycles", async () => {
+  const cache = JSON.parse(await fs.readFile(path.join(__dirname, "..", tides.CACHE_PATH)));
+  const rows = cache.events.slice(0,2);
+  const data = publication.packDashboardTides({...cache, events:rows});
+  const [first, second] = data.events;
+  for (const changes of [
+    {format:"v0"}, {count:3}, {site:"01411390"}, {datum:"MSL"}, {method:"daily_peaks"},
+    {lastCompletedWindowEnd:"bad"}, {coverage:[]}, {monthlyCoverage:[{}]}, {profiles:[]},
+    {profiles:[{...data.profiles[0], modelEligible:"false"}]},
+    {events:[first,first]}, {events:[second,first]}, {events:[first,[]]},
+    ...[[0,0.5],[1,null],[1,100],[2,-1],[3,null],[4,null],[5,first[6]],[6,"bad"]]
+      .map(([column,value]) => ({events:[first.with(column,value), second]}))
+  ]) assert.throws(() => history.decodeDashboardTides({...data, ...changes}), /Invalid Stone Harbor/);
+  assert.throws(() => publication.packDashboardTides({...cache, events:[rows[0],rows[0]]}), /duplicate/);
+});
+
 test("no writes if the available forecast cycle regresses", async t => {
   const site = await fs.mkdtemp(path.join(os.tmpdir(), "stone-pages-test-"));
   t.after(() => fs.rm(site, {recursive:true, force:true}));
@@ -80,11 +127,16 @@ test("Pages contains only the reviewed UI and public files, with a narrow write-
   t.after(() => fs.rm(temp, {recursive:true, force:true}));
   const site = path.join(temp, "site");
   await publication.stage(site);
+  const packed = await fs.readFile(path.join(site, mirror));
+  assert.equal(JSON.parse(packed).format, history.DASHBOARD_FORMAT);
+  await fs.writeFile(path.join(site, mirror), "stale before save");
   for (const directory of ["pages", "data"]) await fs.mkdir(path.join(temp, directory));
   const html = await fs.readFile(path.join(site, "index.html"), "utf8");
   assert.ok(html.includes('<link rel="canonical" href="https://hondrospj.github.io/StoneHarbor/">'));
   assert.doesNotMatch(html, /location\.replace\s*\(|stone-harbor-legacy-redirect|http-equiv=["']refresh/i);
   const saved = await publication.save(site, temp);
+  assert.deepEqual(await fs.readFile(path.join(site, mirror)), packed);
+  await assert.rejects(fs.stat(path.join(temp, mirror)), {code:"ENOENT"});
   assert.deepEqual(saved.sort(), [...petss.DATA_PATHS, tides.CACHE_PATH, tides.ANNUAL_PATH,
     tides.FUTURE_PATH, "pages/index.html"].sort());
   assert.deepEqual(await fs.readFile(path.join(temp, "pages/index.html")),
@@ -98,16 +150,20 @@ test("live verification retries a stale hash and rejects a persistent mismatch",
   t.after(() => fs.rm(temp, {recursive:true, force:true}));
   const site = path.join(temp, "site");
   await publication.stage(site);
-  let indexCalls = 0;
+  let indexCalls = 0, mirrorCalls = 0;
   const fetchImpl = async url => {
     const name = new URL(url).pathname.replace(/^\/StoneHarbor\//, "");
     if (!name && ++indexCalls === 1) return new Response("stale");
+    if (name === mirror && ++mirrorCalls === 1) return new Response("stale");
     return new Response(await fs.readFile(path.join(site, name || "index.html")));
   };
   await publication.verify(site, {fetchImpl, attempts:2, retryMs:0});
   assert.equal(indexCalls, 2);
+  assert.equal(mirrorCalls, 2);
   indexCalls = 0;
   await assert.rejects(publication.verify(site, {fetchImpl, attempts:1}), /verification failed: \//);
+  await fs.writeFile(path.join(site, mirror), "{}");
+  await assert.rejects(publication.verify(site, {fetchImpl, attempts:1}), /mirror does not match/);
   await fs.appendFile(path.join(site, "index.html"), "unreviewed changes");
   await assert.rejects(publication.save(site, temp), /reviewed Stone Harbor UI/);
 });

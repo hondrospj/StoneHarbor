@@ -81,8 +81,11 @@ try{
   const page = chartTest.page;
   await page.waitForFunction(()=>document.getElementById('stageText').textContent === 'MINOR FLOODING' &&
     document.getElementById('alertTitle').textContent === 'Coastal Flood Warning' &&
-    document.getElementById('f48Meta').textContent.includes('Issued') &&
+    document.getElementById('f48List').textContent.includes('No flood periods forecast') &&
     document.querySelectorAll('#histBody tr').length > 0);
+  assert.equal(await page.locator('#forecastProvider').textContent(), 'NOAA PETSS fallback');
+  assert.equal(await page.evaluate(()=>STATE.petssIssuedTime), new Date(runIssued).toISOString());
+  assert.equal(await page.locator('#f48Meta').textContent(), '');
   assert.equal(await page.locator('#chartStatus').isVisible(), true);
   assert.equal(await page.locator('#tsChart').isVisible(), false);
   assert.equal(await page.locator('#minorBadge').textContent(), '6.10–7.10 ft');

@@ -27,56 +27,56 @@ async function run(name,options,test){
 }
 
 await run('a hidden sea-level series remains hidden after the actual five-minute refresh',{clock:true},async h=>{
-  await ready(h);await legend(h.page,'Monthly mean sea level').click();
+  await ready(h);await legend(h.page,'Seasonally adjusted sea level').click();
   await h.page.evaluate(()=>setChartZoomRange(seaLevelChart,3,30));
-  const before=await chart(h.page);assert.equal(visibility(before)['Monthly mean sea level'],false);
+  const before=await chart(h.page);assert.equal(visibility(before)['Seasonally adjusted sea level'],false);
   const after=await reload(h);assert.equal(after.id,before.id);assert.deepEqual(after.zoom,before.zoom);
-  assert.equal(visibility(after)['Monthly mean sea level'],false);assert.equal(visibility(after)['Historical trend'],true);
-  assert.equal(await legend(h.page,'Monthly mean sea level').getAttribute('aria-pressed'),'false');return{before,after};
+  assert.equal(visibility(after)['Seasonally adjusted sea level'],false);assert.equal(visibility(after)['Historical trend'],true);
+  assert.equal(await legend(h.page,'Seasonally adjusted sea level').getAttribute('aria-pressed'),'false');return{before,after};
 });
 await run('hide-all and later re-enable choices survive successive data reloads',{clock:true},async h=>{
   await ready(h);for(const label of (await chart(h.page)).series.map(d=>d.label))await legend(h.page,label).click();
-  const hidden=await reload(h);assert.ok(hidden.series.every(d=>!d.visible));await legend(h.page,'Monthly mean sea level').click();
-  const enabled=await reload(h);assert.equal(visibility(enabled)['Monthly mean sea level'],true);assert.equal(visibility(enabled)['Historical trend'],false);return{hidden,enabled};
+  const hidden=await reload(h);assert.ok(hidden.series.every(d=>!d.visible));await legend(h.page,'Seasonally adjusted sea level').click();
+  const enabled=await reload(h);assert.equal(visibility(enabled)['Seasonally adjusted sea level'],true);assert.equal(visibility(enabled)['Historical trend'],false);return{hidden,enabled};
 });
 await run('projection choices follow their labels when scenarios disappear and return',{},async h=>{
-  await ready(h);const p=h.page;await legend(p,'Monthly mean sea level').click();await p.locator('#seaLevelProjectionToggle').click();await p.waitForTimeout(100);
+  await ready(h);const p=h.page;await legend(p,'Seasonally adjusted sea level').click();await p.locator('#seaLevelProjectionToggle').click();await p.waitForTimeout(100);
   await legend(p,'Historical trend').click();await legend(p,'High').click();await legend(p,'Current Trend').click();const selected=visibility(await chart(p));
-  assert.equal(selected.High,false);assert.equal(selected['Historical trend'],false);assert.equal(selected['Monthly mean sea level'],false);
+  assert.equal(selected.High,false);assert.equal(selected['Historical trend'],false);assert.equal(selected['Seasonally adjusted sea level'],false);
   await p.locator('#seaLevelProjectionToggle').click();await p.waitForTimeout(100);assert.equal(await legend(p,'High').count(),0);assert.equal(visibility(await chart(p))['Historical trend'],false);
   await p.locator('#seaLevelProjectionToggle').click();await p.waitForTimeout(100);const restored=visibility(await chart(p));assert.deepEqual(restored,selected);
   await legend(p,'High').click();await p.locator('#seaLevelProjectionToggle').click();await p.locator('#seaLevelProjectionToggle').click();await p.waitForTimeout(100);assert.equal(visibility(await chart(p)).High,true);return{selected,restored,reEnabledScenarioSurvives:true};
 });
 let changedReads=0;const changed=structuredClone(cache);changed.monthly.at(-1).ft+=0.05;
 await run('changed data from the same cache preserves chosen series visibility',{clock:true,responseForRequest:({url})=>isSea(url)&&++changedReads>1?{body:changed}:undefined},async h=>{
-  await ready(h);await legend(h.page,'Monthly mean sea level').click();await h.page.evaluate(()=>setChartZoomRange(seaLevelChart,3,30));
+  await ready(h);await legend(h.page,'Seasonally adjusted sea level').click();await h.page.evaluate(()=>setChartZoomRange(seaLevelChart,3,30));
   const before=await chart(h.page),after=await reload(h);
   assert.notEqual(before.id,after.id);assert.deepEqual(after.zoom,before.zoom);
-  assert.equal(visibility(after)['Monthly mean sea level'],false);assert.ok(Math.abs(after.series[0].last-before.series[0].last-0.05)<1e-8);return{before,after,cacheReads:changedReads};
+  assert.equal(visibility(after)['Seasonally adjusted sea level'],false);assert.ok(Math.abs(after.series[0].last-before.series[0].last-0.05)<1e-8);return{before,after,cacheReads:changedReads};
 });
 let recovering=false;
 await run('a failed refresh and recovery retain the current user choices',{clock:true,responseForRequest:({url})=>isSea(url)&&recovering?{status:503,body:{error:'Controlled unavailable cache'}}:undefined},async h=>{
-  await ready(h);await legend(h.page,'Monthly mean sea level').click();const before=await chart(h.page);recovering=true;await h.page.clock.fastForward(300001);
+  await ready(h);await legend(h.page,'Seasonally adjusted sea level').click();const before=await chart(h.page);recovering=true;await h.page.clock.fastForward(300001);
   await h.page.waitForFunction(()=>/unavailable/i.test(document.getElementById('seaLevelMeta').textContent));assert.equal((await chart(h.page)).id,before.id);
   await legend(h.page,'Historical trend').click();recovering=false;const after=await reload(h);assert.ok(after.series.every(d=>!d.visible));return{before,after,failedRefreshKeptChart:true};
 });
 let pendingChoice=null,choiceReads=0;
 await run('a choice made while a refresh is pending wins over the earlier display',{clock:true,responseForRequest:({url})=>{if(!isSea(url)||++choiceReads===1)return;return new Promise(resolve=>{pendingChoice=()=>resolve({body:cache});});}},async h=>{
   await ready(h);const before=await chart(h.page);await h.page.clock.fastForward(300001);await waitNode(()=>pendingChoice);
-  await legend(h.page,'Monthly mean sea level').click();pendingChoice();await h.page.waitForFunction(()=>!SEA_LEVEL_REFRESH_IN_FLIGHT);
-  const after=await chart(h.page);assert.equal(after.id,before.id);assert.equal(visibility(after)['Monthly mean sea level'],false);return{before,after,newerChoiceRetained:true};
+  await legend(h.page,'Seasonally adjusted sea level').click();pendingChoice();await h.page.waitForFunction(()=>!SEA_LEVEL_REFRESH_IN_FLIGHT);
+  const after=await chart(h.page);assert.equal(after.id,before.id);assert.equal(visibility(after)['Seasonally adjusted sea level'],false);return{before,after,newerChoiceRetained:true};
 });
 let pendingFocus=null,focusReads=0;
 await run('queued chart rebuilding keeps current legend, field and dialog focus',{clock:true,responseForRequest:({url})=>{if(!isSea(url)||++focusReads===1)return;return new Promise(resolve=>{pendingFocus=()=>resolve({body:cache});});}},async h=>{
   await ready(h);const p=h.page,observations=[];
   for(const target of['legend','field','dialog']){
     pendingFocus=null;const before=await chart(p);await p.clock.fastForward(300001);await waitNode(()=>pendingFocus);
-    if(target==='legend')await legend(p,'Monthly mean sea level').focus();
+    if(target==='legend')await legend(p,'Seasonally adjusted sea level').focus();
     else if(target==='field'){await p.locator('#minElev').focus();await p.locator('#minElev').fill('6.20');}
     else await p.locator('#dashboardTutorialBtn').click();
     pendingFocus();await p.waitForFunction(()=>!SEA_LEVEL_REFRESH_IN_FLIGHT);assert.equal((await chart(p)).id,before.id);
     const focused=await p.evaluate(()=>({id:document.activeElement.id,text:document.activeElement.textContent.trim(),legend:document.activeElement.closest('.shorelyChartLegend')?.id||null}));
-    if(target==='legend'){assert.equal(focused.legend,'shorelyLegend-seaLevelChart');assert.equal(focused.text,'Monthly mean sea level');}
+    if(target==='legend'){assert.equal(focused.legend,'shorelyLegend-seaLevelChart');assert.equal(focused.text,'Seasonally adjusted sea level');}
     else assert.equal(focused.id,target==='field'?'minElev':'dashboardTutorialNext');
     if(target==='dialog')await p.keyboard.press('Escape');observations.push({target,focused});
   }
@@ -85,7 +85,8 @@ await run('queued chart rebuilding keeps current legend, field and dialog focus'
 
 const modern={body:{type:'FeatureCollection',features:[{type:'Feature',geometry:null,properties:{monitoring_location_id:'USGS-01411360',parameter_code:'72279',unit_of_measure:'ft',time:'2026-11-03T21:30:00Z',value:3.5}}]}};
 await run('late successful time-series loading installs both keyboard series controls',{externalResponse:async({url})=>{if(!url.startsWith('https://api.waterdata.usgs.gov/'))return;await new Promise(resolve=>setTimeout(resolve,3000));return modern;}},async h=>{
-  const p=h.page;await h.ready({settleMs:0});await p.waitForFunction(()=>tsChart?.data.labels.length>0);assert.ok(await p.evaluate(()=>performance.now()>2200));
+  const p=h.page;await h.ready({settleMs:0});await p.waitForFunction(()=>STATE.obs24Navd?.some(row=>row.ft===3.5) && tsChart?.data.datasets[0].data.some(Number.isFinite));
+  assert.ok(await p.evaluate(()=>performance.now()>2200));
   const key=p.locator('#shorelyLegend-tsChart');assert.equal(await key.locator('button').count(),2);assert.equal(await p.evaluate(()=>tsChart.options.plugins.legend.display),false);
   const observed=key.getByRole('button',{name:'Observed',exact:true}),forecast=key.getByRole('button',{name:'Forecast',exact:true});await observed.focus();await p.keyboard.press('Enter');await p.waitForTimeout(100);assert.equal(await observed.getAttribute('aria-pressed'),'false');
   assert.equal(await p.evaluate(()=>document.activeElement.dataset.shorelyLegendKey),'Observed');await p.keyboard.press(h.engineName==='webkit'?'Alt+Tab':'Tab');assert.equal(await p.evaluate(()=>document.activeElement.dataset.shorelyLegendKey),'Forecast');await p.keyboard.press('Enter');await p.waitForTimeout(100);assert.equal(await forecast.getAttribute('aria-pressed'),'false');

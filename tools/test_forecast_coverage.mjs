@@ -26,11 +26,18 @@ for(const file of files){
  ctx.STATE.pred72Mllw=Array.from({length:73},(_,i)=>({t:new Date(base+i*H).toISOString(),ft:5}));ctx.updateFloodOutlook48();
  check('complete quiet forecast retains existing all-clear behavior',()=>{assert.match(ctx.f48ListEl.innerHTML,/No flood periods forecast/);assert.doesNotMatch(ctx.f48ListEl.innerHTML,/unknown|Partial forecast/)});
  if(source.includes('STATE.waterForecastProvider')){
-  check('outlook names the selected provider and the matching issue',()=>{
+  check('outlook keeps the selected provider and issuance without repeating details below the chart',()=>{
+   const label=node();
+   ctx.document={getElementById:id=>id==='forecastProvider'?label:null};
+   vm.runInContext(extract('showDashboardForecastProvider'),ctx);
    ctx.STATE.petssIssuedTime=new Date(base).toISOString();
-   for(const provider of ['ShorelySafe V41','NOAA PETSS fallback']){
-    ctx.STATE.waterForecastProvider=provider;ctx.updateFloodOutlook48();
-    assert(ctx.f48MetaEl.textContent.includes(`Based on ${provider} · Issued ${ctx.STATE.petssIssuedTime} ET`));
+   for(const provider of ['ShorelySafe V41','ShorelySafe V41 + GEFS','NOAA PETSS fallback']){
+    ctx.showDashboardForecastProvider(provider);ctx.updateFloodOutlook48();
+    assert.equal(ctx.STATE.waterForecastProvider,provider);
+    assert.equal(label.textContent,provider);
+    assert.equal(Date.parse(ctx.STATE.petssIssuedTime),base);
+    assert.equal(ctx.f48MetaEl.textContent,'');
+    assert.match(ctx.f48ListEl.innerHTML,/No flood periods forecast/);
    }
   });
  }

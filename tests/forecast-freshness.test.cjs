@@ -53,6 +53,15 @@ test("issued means retain their value and model cycle", async()=>{
   assert.equal(result.urlUsed, paths[0]);
 });
 
+test("NOAA exceedance bounds are oriented low to high and unusable pairs never replace the mean", async()=>{
+  for(const [low,high,expected] of [[0,4,[0,4]],[-1,3,[-1,3]],[4,2,null],["",5,null],[0,null,null],[-400,5,null],[2,9999,null]]){
+    const forecast = await reader([{...points[0],source_twl90p:low,source_twl10p:high}]).result;
+    const point = forecast.points[0];
+    assert.equal(point.ft,3.125);
+    assert.deepEqual([point.minFt, point.maxFt], expected || [null,null]);
+  }
+});
+
 test("a successful HTTP response without usable points tries the station-specific fallback", async()=>{
   const {result,requests} = reader({points:[]}, {fallback:points});
   assert.equal((await result).urlUsed, paths[1]);
@@ -146,6 +155,21 @@ test("local V41 preview reads the Pages mirror directly", async()=>{
   assert.deepEqual(requests, [pages + "latest.json", pages + "latest.csv"]);
 });
 
+test("the V41 + GEFS display retains both weighted bounds through the same blend as the forecast", async()=>{
+  const {context} = v41Reader(null,v41Bundle(laterIssue,2));
+  const v41 = await context.fetchStoneHarborV41();
+  vm.runInContext(html.match(/^const STONE_HARBOR_(?:BLEND_PROVIDER|GEFS_WEIGHT) = .*$/gm).join("\n"), context);
+  loadFunctions(context, ["blendStoneHarborGEFS"]);
+  const blend = context.blendStoneHarborGEFS(v41, {
+    schema_version:1, station_id:"8535581", gauge_id:"01411360", source:"NOAA P-ETSS GEFS",
+    datum:"MLLW", units:"ft", model_time_utc:laterIssue, points:v41.points.map(({t})=>({t,twl:6}))
+  });
+  for(const [key,level] of [["minFt",3.66], ["ft",4.66], ["maxFt",5.66]]){
+    assert.ok(Math.abs(v41.points[0][key]-level)<1e-10);
+    assert.ok(Math.abs(blend.points[0][key]-(.8*level+.2*6))<1e-10);
+  }
+});
+
 function forecastRefresh(current, arriving){
   const providerLabel = {textContent:""};
   const end = "2026-11-19T12:00:00Z";
@@ -162,6 +186,7 @@ function forecastRefresh(current, arriving){
       return {provider:arriving.provider, issuedTime:arriving.issue, points:[{t:end, ft:arriving.level}]};
     }
   });
+  vm.runInContext(html.match(/^const STONE_HARBOR_BLEND_PROVIDER = .*$/m)[0], context);
   loadFunctions(context, ["showDashboardForecastProvider", "updateForecastTimeseries"]);
   return context.updateForecastTimeseries().then(()=>({state, providerLabel}));
 }

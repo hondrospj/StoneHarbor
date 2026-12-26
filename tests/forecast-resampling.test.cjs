@@ -60,6 +60,16 @@ test('resampling sorts a copy and preserves the input observations', () => {
   assert.equal(JSON.stringify(input),before);
   assert.equal(result[1],8.5);
 });
+test('bounds align with the forecast, never crossing a missing hour or missing bound',()=>{
+  const input = points([[0,1],[1,2],[2,3],[3,4],[5,6],[10,8]]).map(p=>({...p,minFt:p.ft-1,maxFt:p.ft+2}));
+  input[2].maxFt=null;
+  const times = [-1,0,.5,1,1.5,2,2.5,3,4,5,6,10,11].map(h=>base+h*H);
+  const samples = context.interpolateForecastLevels(input,times,true);
+  const levels = context.interpolateForecastLevels(input,times);
+  assert.deepEqual(samples.map(s=>s?.ft??null),levels);
+  assert.deepEqual(JSON.parse(JSON.stringify(samples.map(s=>s?.range??null))),
+    [null,[0,3],[.5,3.5],[1,4],null,null,null,[3,6],null,[5,8],null,[7,10],null]);
+});
 for(const name of ['isIsolatedTimeseriesPoint','tsPredictedDataset']){
   const begin=html.indexOf('function '+name+'(');
   if(begin<0 && name==='isIsolatedTimeseriesPoint')continue;

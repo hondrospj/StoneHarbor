@@ -37,7 +37,8 @@ test("the outlook distinguishes overnight periods and repeated daylight-saving t
   const scope = vm.createContext({TZ:"America/New_York"});
   const dateFormat = html.match(/^const fmtPartsYMD = .*;$/m)[0];
   const outlookFormat = html.match(/^const fmtOutlookTime = [\s\S]*?^\}\);$/m)[0];
-  vm.runInContext(dateFormat + "\n" + outlookFormat, scope);
+  const historyFormat = html.match(/^const historicDateFormatter = [\s\S]*?^\}\);$/m)[0];
+  vm.runInContext([dateFormat, outlookFormat, historyFormat].join("\n"), scope);
   for(const name of ["fmtNiceDate","getESTParts","sameLocalDayISO","formatFloodWindow"]){
     const code = html.match(new RegExp(`^function ${name}\\([^\\n]*\\)\\{[\\s\\S]*?^}`, "m"))[0];
     vm.runInContext(code, scope);
@@ -83,7 +84,6 @@ test("annual tooltips display nonzero forecasts and totals as expected counts", 
     annualModerate:[4, row.moderateMean],
     annualMajor:[1, row.majorMean],
     annualColors:() => [],
-    annualCoverageNote:() => "",
     annualPredictionLookup:new Map([[row.year, row]]),
     FLOOD_STAGE_VIEWS:["minor", "moderate", "major"],
     ANNUAL_VIEW:"total",
@@ -102,7 +102,7 @@ test("annual tooltips display nonzero forecasts and totals as expected counts", 
   }));
   assert.equal(label(items(1)[2]), "Major: 0.17 expected flooding high tides (0 - 1 flooding high tides)");
   assert.equal(footer(items(1))[0], "Total: 49.45 expected flooding high tides");
-  assert.equal(label(items(0)[2]), "Major: 1 flooding high tides");
+  assert.ok(items(0).every(item => label(item) === ""), "the observed year shows its total only");
   assert.equal(footer(items(0))[0], "Total: 50 flooding high tides");
   chart.data.datasets[1].hidden = true;
   assert.equal(footer(items(1))[0], "Visible total: 45.61 expected flooding high tides");

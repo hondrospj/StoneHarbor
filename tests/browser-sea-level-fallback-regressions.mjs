@@ -34,15 +34,15 @@ async function run(name,{cache=true,daily=false,monthly=true}={},test){
 async function state(page){
   return page.evaluate(()=>{
     const current=SEA_LEVEL_STATE,chart=Chart.getChart(document.querySelector('#seaLevelChart'));
-    const observed=chart?.data.datasets.find(row=>row.label==='Monthly mean sea level');
+    const observed=chart?.data.datasets[0];
     return {source:current?.source||null,monthly:current?.monthly||[],meta:document.querySelector('#seaLevelMeta').textContent,
-      chart:!!chart,labels:chart?.data.labels||[],observed:observed?.data||[],regression:current?.regression||null};
+      chart:!!chart,labels:chart?.data.labels||[],observed:observed?.data||[],name:observed?.label,regression:current?.regression||null};
   });
 }
 await run('a successful NOAA monthly fallback renders real means after cache and daily-service failure',
   {cache:false},async({page},calls)=>{
     const result=await state(page);
-    assert.equal(result.monthly.length,monthlyResponse.data.length);assert(result.chart);assert.match(result.meta,/NOAA Lewes monthly means through 2026-10/);
+    assert.equal(result.monthly.length,monthlyResponse.data.length);assert(result.chart);assert.equal(result.meta,'NOAA Lewes');
     assert.match(result.source,/NOAA.*monthly/i);
     assert(result.monthly.every(row=>row.days===undefined||row.days===null));
     assert.equal(result.monthly.find(row=>row.month==='2013-11').ft,0);
@@ -53,17 +53,33 @@ await run('a successful NOAA monthly fallback renders real means after cache and
   });
 await run('real retained daily values retain the daily coverage path and source',
   {cache:false,daily:true},async({page},calls)=>{
-    const result=await state(page);assert(result.chart);assert.match(result.meta,/Stone Harbor USGS monthly means through 2026-07/);
+    const result=await state(page);assert(result.chart);assert.equal(result.meta,'');
+    assert.equal(result.name,'Seasonally adjusted sea level');
     assert.equal(result.monthly.length,cached.monthly.length);assert.equal(result.source,'USGS daily values');
     assert(result.monthly.every(row=>row.days>=20));assert.equal(calls.filter(call=>call.provider==='NOAA').length,0);
     return {source:result.source,monthlyPoints:result.monthly.length,dailyObservations:cached.daily.length};
   });
 await run('the monthly cache retains its official rate with the corrected zero point',
   {},async({page},calls)=>{
-    const result=await state(page);assert(result.chart);assert.match(result.meta,/Trend rate from NOAA Cape May/);
+    const result=await state(page);assert(result.chart);assert.equal(result.meta,'Trend rate from NOAA Cape May (1965–2025).');
     assert.equal(result.monthly.length,cached.monthly.length);assert.equal(result.source,'data/sealevel.json');
     assert.equal(result.regression.slope,cached.regression.slopeFtPerYear);
     assert.ok(Math.abs(result.regression.intercept-(cached.regression.interceptFt+0.14292))<1e-10);
+    assert.equal(result.name,'Seasonally adjusted sea level');
+    for(const {month,ft} of cached.monthly){
+      const adjusted=ft+0.14292-cached.regression.seasonalAdjustmentsFt[month.slice(5)];
+      assert.ok(Math.abs(result.observed[result.labels.indexOf(month)]-adjusted)<1e-10);
+    }
+    await page.locator('#seaLevelProjectionToggle').click();
+    const forecast=await state(page);
+    assert.equal(forecast.labels.at(-1),'2100-12');
+    assert.deepEqual(forecast.observed.slice(0,result.observed.length),result.observed);
+    assert.ok(forecast.observed.slice(result.observed.length).every(v=>v===null));
+    const tooltip=await page.evaluate(()=>{
+      const chart=Chart.getChart('seaLevelChart'),dataset=chart.data.datasets[0];
+      return chart.options.plugins.tooltip.callbacks.label({dataset,parsed:{y:dataset.data[0]}});
+    });
+    assert.equal(tooltip,`Seasonally adjusted sea level: ${result.observed[0].toFixed(2)} ft vs 2000 mean`);
     assert.equal(calls.length,0);return {source:result.source,monthlyPoints:result.monthly.length,officialSlope:result.regression.slope};
   });
 await run('failure of every sea-level source leaves an explicit unavailable result',

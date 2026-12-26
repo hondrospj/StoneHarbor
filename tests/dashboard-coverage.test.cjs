@@ -13,7 +13,7 @@ function context(coverage){
   const ctx=vm.createContext({IndividualHighTides:tides,THRESH:{NAVD88:threshold},getESTParts:()=>({y:2026,m:10,d:29}),doyStageLabel:()=>"≥ 4 ft",console});
   ctx.coverage=coverage;
   vm.runInContext("let annualCoverageByYear=new Map(coverage.map(row=>[row.year,row])),annualPredictionLookup=new Map(),DOY_CACHE=null;",ctx);
-  for(const name of ["doyCompleteHistoricalYear","annualCoverageNote","annualTooltipFooter","buildDOYYearDailyCountsFromEvents","computeDOYStatsFromEvents","buildDoyAverageSeriesFromYearSeries","seasonalHistoricForecastInfo"]){vm.runInContext(extract(name),ctx);}
+  for(const name of ["doyCompleteHistoricalYear","annualTooltipFooter","buildDOYYearDailyCountsFromEvents","computeDOYStatsFromEvents","buildDoyAverageSeriesFromYearSeries","seasonalHistoricForecastInfo"]){vm.runInContext(extract(name),ctx);}
   return ctx;
 }
 const coverage=[
@@ -49,16 +49,14 @@ test("seasonal anchoring excludes partial years and retains an eligible zero-flo
   const average=JSON.parse(vm.runInContext("JSON.stringify(buildDoyAverageSeriesFromYearSeries(DOY_CACHE.seriesByYear,2026))",ctx));
   assert.equal(average[364],1);
 });
-test("annual coverage footer distinguishes missing historical cycles, first partial years and current completed windows",()=>{
+test("observed annual totals stay concise for current, complete and partial years",()=>{
   const ctx=context(coverage);
-  assert.equal(vm.runInContext("annualCoverageNote(2022)",ctx),"");
-  assert.match(vm.runInContext("annualCoverageNote(2020)",ctx),/1\/2 cycles available; 1 missing \(partial record\)/);
-  assert.match(vm.runInContext("annualCoverageNote(2023)",ctx),/1\/2 cycles available; 1 missing/);
-  assert.match(vm.runInContext("annualCoverageNote(2026)",ctx),/1\/2 cycles available; 1 missing \(year to date; completed windows\)/);
-  const footer=JSON.parse(vm.runInContext("JSON.stringify(annualTooltipFooter([{label:'2026'}],27))",ctx));
-  assert.equal(footer[0],"Total: 27 flooding high tides");assert.equal(footer.length,2);
-  assert(html.includes("return annualTooltipFooter(items,total)"),"annual tooltip must call coverage footer");
-  assert(!html.includes("${doyCoverageMeta()}"),"cumulative meta must retain its compact caption");
+  for(const [year,total] of [[2020,1],[2022,2],[2023,0],[2026,43],[2026,46]]){
+    const footer=ctx.annualTooltipFooter([{label:String(year)}],total);
+    assert.deepEqual(Array.from(footer),[`Total: ${total} flooding high tides`]);
+  }
+  assert(html.includes("return annualTooltipFooter(items,total)"));
+  assert.doesNotMatch(html,/Recorded tides;|cycles available|Archive through|Averages use completed months/);
 });
 test("patched inline browser JavaScript parses",()=>{
   for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)){

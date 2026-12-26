@@ -17,14 +17,14 @@ function localParts(date){const p=tides.parts({t:date.toISOString()});return {y:
 const response=json=>({ok:true,headers:{get:()=>null},json:async()=>json});
 function appContext(json){
   class FixedDate extends Date{constructor(...args){super(...(args.length?args:[now]));}static now(){return Date.parse(now);}}
-  const context=vm.createContext({IndividualHighTides:tides,Date:FixedDate,console,getESTParts:localParts,
+  const context=vm.createContext({IndividualHighTides:tides,Date:FixedDate,console,setTimeout,getESTParts:localParts,
     GAUGE_TYPE:"USGS",USGS_SITE:"01411360",THRESH:{NAVD88:T},fetchWithTimeout:async()=>response(json),
     PEAKS_JSON_PATH_CANDIDATES:["primary.json","fallback.json"],
     applyFilter(){},updateMonthAveragesFromHistory(){},renderAnnual(){},renderDOYCumPanel(){},
     ANNUAL_PREDICTIONS_ENABLED:false,ANNUAL_SCENARIO:"Baseline",FUTURE_FLOOD_PREDICTIONS:{},doyStageLabel:()=>"Flooding high tides"});
-  vm.runInContext(`let HIGH_TIDES_NAVD=[],monthlyCoverage=[],stationAnnualCoverageYears=new Set(),annualCoverageByYear=new Map(),annualPredictionLookup=new Map(),annualSource=[],YEARS=[],annualMinor=[],annualModerate=[],annualMajor=[],DOY_CACHE=null,HISTORY_LOAD_STATE="loading";`,context);
+  vm.runInContext(`let rankedHistorySource,rankedHistoricRows,HIGH_TIDES_NAVD=[],monthlyCoverage=[],stationAnnualCoverageYears=new Set(),annualCoverageByYear=new Map(),annualPredictionLookup=new Map(),annualSource=[],YEARS=[],annualMinor=[],annualModerate=[],annualMajor=[],DOY_CACHE=null,HISTORY_LOAD_STATE="loading";`,context);
   vm.runInContext(`let HISTORY_COMPLETED_THROUGH=null,HISTORY_REFRESH_IN_FLIGHT=null,HISTORY_ARCHIVE_ETAG=null,HISTORY_ARCHIVE_REVISION=null,HISTORY_ARCHIVE_GENERATED_AT=NaN,PEAKS_JSON_URL;`,context);
-  for(const name of ["resolvePeaksJsonUrl","normalizePeaksJson","annualYearFromEvent","inferStationAnnualCoverageYears","annualNumber","countEventsFromListForYear","buildStationAnnualCountsMap","buildAnnualArrays","combinedHistoricRowsNavd","calIndex365","doyCompleteHistoricalYear","buildDOYYearDailyCountsFromEvents","computeDOYStatsFromEvents","buildYTDSeriesFromEvents","emptyCurrentYTDSeries","computeMonthlyAveragesFromEvents","refreshDOYFromHistory","initJSONBackedHistory"]){
+  for(const name of ["resolvePeaksJsonUrl","normalizePeaksJson","annualYearFromEvent","inferStationAnnualCoverageYears","annualNumber","countEventsFromListForYear","buildStationAnnualCountsMap","buildAnnualArrays","combinedHistoricRowsNavd","buildHistoricRowsNavd","calIndex365","doyCompleteHistoricalYear","buildDOYYearDailyCountsFromEvents","computeDOYStatsFromEvents","buildYTDSeriesFromEvents","emptyCurrentYTDSeries","computeMonthlyAveragesFromEvents","refreshDOYFromHistory","initJSONBackedHistory"]){
     vm.runInContext(extract(name),context);
   }
   return context;

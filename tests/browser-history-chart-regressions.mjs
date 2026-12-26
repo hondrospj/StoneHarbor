@@ -99,3 +99,32 @@ await run('mobile historic dates follow Eastern time across UTC New Year', {
   assert.equal(await page.locator('#fromDate').inputValue(), '2026-01-01');
   assert.equal(await page.locator('#toDate').inputValue(), '2026-12-31');
 });
+
+await run('slow history installs both legends and the annual tooltip shows just the live total', {
+  now:'2026-12-31T17:00:00Z', localDelays:{'data/peaks_navd88.json':2800,'data/dashboard_tides.json':2800}
+}, async page => {
+  const result = await page.evaluate(() => {
+    const c = Chart.getChart('annualChart');
+    const index = c.data.labels.map(String).indexOf('2026');
+    const all = c.data.datasets.map((_, datasetIndex) => ({index, datasetIndex}));
+    c.tooltip.setActiveElements(all, {x:0, y:0});
+    c.update('none');
+    return {
+      title:c.tooltip.title, footer:c.tooltip.footer, body:c.tooltip.body.flatMap(b=>b.lines),
+      total:HIGH_TIDES_NAVD.filter(e=>e.y===2026 && e.ft>=THRESH.NAVD88.minorLow).length,
+      note:document.querySelector('#doyMeta').textContent,
+      monthly:document.querySelector('#monthAvgMeta').textContent,
+      sea:document.querySelector('#seaLevelMeta').textContent
+    };
+  });
+  assert.deepEqual(result.title,['2026']);
+  assert.deepEqual(result.footer,[`Total: ${result.total} flooding high tides`]);
+  assert.deepEqual(result.body,[]);
+  assert.doesNotMatch(result.note,/archive through/i);
+  assert.equal(result.monthly,'');
+  assert.doesNotMatch(result.sea,/monthly means/i);
+  for(const id of ['annualChart','monthAvgChart']){
+    assert.equal(await page.locator(`#shorelyLegend-${id} button`).count(),3);
+    assert.equal(await page.evaluate(id=>Chart.getChart(id).options.plugins.legend.display,id),false);
+  }
+});

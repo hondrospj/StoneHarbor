@@ -22,10 +22,10 @@ function harness({cacheBody=null,dailyRows=null,dailyBody=null,dailyEmpty=false,
   const ctx=vm.createContext({Date:FixedDate,URL,AbortSignal,console:{warn:(...args)=>warnings.push(args.map(String).join(" "))},
     GAUGE_TYPE:gauge,GAUGE_DISPLAY_NAME:"Stone Harbor",USGS_SITE:"01411360",USGS_PARAM_PRIMARY:"72279",NOAA_SEA_LEVEL_STATION_CANDIDATES:["8557380"],
     getESTParts:date=>({y:date.getUTCFullYear(),m:date.getUTCMonth()+1}),
-    SEA_LEVEL_JSON_PATH_CANDIDATES:["data/sealevel.json","./data/sealevel.json","../data/sealevel.json","/data/sealevel.json"],
+    SEA_LEVEL_JSON_PATH_CANDIDATES:["data/sealevel.json","../data/sealevel.json","/data/sealevel.json"],
     SEA_LEVEL_MIN_DAILY_VALUES_PER_MONTH:20,SEA_LEVEL_EXCLUDED_USGS_MONTHS:{},DOY_ANNUAL_FORECAST_ENABLED:false,
     seaLevelMeta:{textContent:""},SEA_LEVEL_STATE:null,SEA_LEVEL_REFRESH_IN_FLIGHT:null,SEA_LEVEL_BACKFILL:null,
-    SEA_LEVEL_PROVIDER_RETRY_AT:0,renderSeaLevelChart:()=>{rendered++;}});
+    SEA_LEVEL_PROJECTIONS_ENABLED:false,SEA_LEVEL_PROVIDER_RETRY_AT:0,renderSeaLevelChart:()=>{rendered++;}});
   const transport=async resource=>{
     const url=new URL(String(resource),"https://fixture.invalid/dashboard/");calls.push(url);
     if(url.hostname==="fixture.invalid")return {ok:cacheBody!==null,status:cacheBody?200:404,json:async()=>cacheBody};
@@ -42,13 +42,14 @@ function harness({cacheBody=null,dailyRows=null,dailyBody=null,dailyEmpty=false,
     "normalizeSeaLevelRegression","normalizeSeaLevelJson","monthKeyFromDate","decimalYearFromMonth",
     "computeMonthlySeaLevel","filterSeaLevelMonthlyQuality","validSeaLevelMonths","seaLevelBaseline","seaLevelLinearRegression",
     "seaLevelRegression","fetchSeaLevelJson","fetchUSGSDailySeaLevel","fetchNOAAMonthlySeaLevel","fetchDailySeaLevel",
-    "applySeaLevelSnapshot","supplementSeaLevelMonths","updateSeaLevelTrends"];
+    "applySeaLevelSnapshot","supplementSeaLevelMonths","updateSeaLevelTrends",
+    "monthRange","buildSeaLevelDatasets","seaLevelSeasonalCycleByMonth"];
   vm.runInContext(source("fetchSeaLevelFallback",true),ctx);
   for(const name of names)vm.runInContext(source(name),ctx);
   return {ctx,calls,warnings,get rendered(){return rendered;},async update(){await ctx.updateSeaLevelTrends();return ctx.SEA_LEVEL_STATE;}};
 }
 function assertMonthlyState(h,state){
-  assert.equal(h.rendered,1);assert.match(h.ctx.seaLevelMeta.textContent,/NOAA Lewes monthly means through 2026-10/);
+  assert.equal(h.rendered,1);assert.equal(h.ctx.seaLevelMeta.textContent,"NOAA Lewes");
   assert.equal(state.monthly.length,monthlyMeanResponse.data.length);
   assert.match(state.source,/NOAA.*monthly/i);
   assert(state.monthly.every(row=>row.days===undefined||row.days===null),"Published monthly means must not receive invented daily sample counts");
@@ -104,7 +105,7 @@ test("the cached trend keeps its slope and adopts the same zero point as the obs
   assert.equal(state.regression.slope,cached.regression.slopeFtPerYear);
   assert.ok(Math.abs(state.baseline.ft + 0.14292)<1e-10);
   assert.equal(state.regression.intercept,cached.regression.interceptFt-state.baseline.ft);
-  assert.match(h.ctx.seaLevelMeta.textContent,/Stone Harbor USGS monthly means through 2026-07\. Trend rate from NOAA Cape May \(1965–2025\)/);
+  assert.equal(h.ctx.seaLevelMeta.textContent,"Trend rate from NOAA Cape May (1965–2025).");
   assert.equal(state.source,"data/sealevel.json");
   assert.equal(h.calls.filter(url=>url.hostname!=="fixture.invalid").length,0);
 });
@@ -112,7 +113,16 @@ test("a stale local cache is supplemented with completed USGS months once per re
   const points=(month,count)=>Array.from({length:count},(_,index)=>({date:`${month}-${String(index+1).padStart(2,"0")}`,ft:0.25}));
   const august=points("2026-08",20), september=points("2026-09",19);
   const dailyRows=[...august,...september,september[0],...points("2026-10",21),...points("2026-11",24)];
-  const h=harness({cacheBody:cached,dailyRows,now:"2026-11-15T16:00:00Z"}),state=await h.update();
+  const july={...cached,monthly:cached.monthly.filter(row=>row.month<="2026-07")};
+  const h=harness({cacheBody:july,dailyRows,now:"2026-11-15T16:00:00Z"});
+  const transport=h.ctx.fetchWithTimeout;
+  let renderedBeforeBackfill;
+  h.ctx.fetchWithTimeout=(url,...args)=>{
+    if(String(url).includes("waterservices.usgs.gov"))renderedBeforeBackfill=h.rendered;
+    return transport(url,...args);
+  };
+  const state=await h.update();
+  assert.equal(renderedBeforeBackfill,1);
   const updates=h.calls.filter(url=>url.hostname==="waterservices.usgs.gov");
   assert.equal(updates.length,1);
   assert.equal(updates[0].searchParams.get("startDT"),"2026-08-01");
@@ -121,8 +131,50 @@ test("a stale local cache is supplemented with completed USGS months once per re
   assert.equal(state.monthly.at(-1).days,21);
   assert.equal(state.regression.officialTrend.station,"8536110");
   assert.strictEqual(await h.update(),state);
-  assert.equal(h.rendered,1);
+  assert.equal(h.rendered,2,"the cache renders immediately and is refreshed once when newer months arrive");
   assert.equal(h.calls.filter(url=>url.hostname==="waterservices.usgs.gov").length,1);
+});
+test("every charted month uses the fitted seasonal cycle once, preserving raw observations and gaps",async()=>{
+  const h=harness({cacheBody:cached}),state=await h.update();
+  const labels=h.ctx.monthRange(state.monthly[0].month,state.monthly.at(-1).month);
+  const [series,trend]=h.ctx.buildSeaLevelDatasets(labels,state);
+  assert.equal(series.label,"Seasonally adjusted sea level");
+  assert.equal(series.data.filter(Number.isFinite).length,cached.monthly.length);
+  assert.ok(series.data.includes(null));
+  for(const [i,row] of cached.monthly.entries()){
+    const idx=labels.indexOf(row.month);
+    const raw=row.ft-state.baseline.ft;
+    assert.equal(state.relative[i].relFt,raw);
+    assert.equal(series.data[idx],raw-cached.regression.seasonalAdjustmentsFt[row.month.slice(5)]);
+    assert.equal(trend.data[idx],state.regression.intercept+state.regression.slope*h.ctx.decimalYearFromMonth(row.month));
+  }
+  const cycle=h.ctx.seaLevelSeasonalCycleByMonth();
+  assert(Math.max(...cycle)-Math.min(...cycle)>0.5,"flood projections still see the original seasonal cycle");
+  assert.strictEqual(h.ctx.seaLevelSeasonalCycleByMonth(),cycle);
+});
+test("fallback separates a known trend from the seasonal cycle despite gaps and an invalid cache model",async()=>{
+  const monthly=[];
+  for(let y=2000;y<2006;y++)for(let m=1;m<=12;m++){
+    if((y===2001&&m<5)||(y===2005&&m>7))continue;
+    const month=`${y}-${String(m).padStart(2,"0")}`;
+    const ft=0.02*(y+(m-0.5)/12-2000)+0.4*Math.cos(2*Math.PI*m/12);
+    monthly.push({month,ft});
+  }
+  for(const regression of [null,{intercept:5,slope:0.3,seasonalAdjustmentsFt:{"01":1}}]){
+    const h=harness({cacheBody:{monthly,regression}}),state=await h.update();
+    const labels=monthly.map(r=>r.month);
+    const [observed,trend]=h.ctx.buildSeaLevelDatasets(labels,state);
+    assert(Math.abs(state.regression.slope-0.02)<1e-10);
+    for(const [i,v] of observed.data.entries())assert(Math.abs(v-trend.data[i])<1e-10);
+    assert.equal(h.ctx.seaLevelMeta.textContent,"");
+  }
+});
+test("sparse fallback observations remain raw without a spurious annual cycle or trend",async()=>{
+  const h=harness(),state=await h.update();
+  const series=h.ctx.buildSeaLevelDatasets(state.monthly.map(r=>r.month),state);
+  assert.equal(series.length,1);
+  assert.equal(series[0].label,"Monthly sea level");
+  assert.deepEqual(plain(series[0].data),plain(state.relative.map(row=>row.relFt)));
 });
 test("a supported cached daily-only document keeps its existing aggregation path",async()=>{
   const h=harness({cacheBody:{daily:cached.daily}}),state=await h.update();

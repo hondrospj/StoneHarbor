@@ -158,6 +158,52 @@ function forecastFixture(points,issuedTime='2026-11-03T18:00:00Z'){
     : undefined;
 }
 
+await run('green forecast band shares the forecast toggle, datum, and tooltip while leaving gaps clear',{
+  responseForRequest:forecastFixture(Array.from({length:74},(_,i)=>({
+    t:new Date(forecastStart+i*3600000).toISOString(),twl:3,
+    source_twl90p:1,source_twl10p:i===24?null:5
+  }))),
+  externalResponse:feeds([valid])
+},async({page:p})=>{
+  await p.waitForFunction(()=>STATE.pred72Mllw?.length===74);
+  const key=p.locator('#shorelyLegend-tsChart').getByRole('button',{name:'Forecast',exact:true});
+  const inspect=()=>p.evaluate(start=>{
+    const {data,ctx,scales:{x,y},currentDevicePixelRatio:dpr}=tsChart;
+    const index=data.labels.indexOf(start+12*3600000);
+    const forecast=data.datasets[1];
+    const pixel=h=>Array.from(ctx.getImageData(x.getPixelForValue(start+h*3600000)*dpr,
+      y.getPixelForValue(toDisplayFtFromMllw(4.4))*dpr,1,1).data);
+    return {inside:pixel(12),gap:pixel(24),outside:pixel(-3),mean:forecast.data[index],
+      range:forecast._forecastRange?.[index],gapRange:forecast._forecastRange?.[data.labels.indexOf(start+24*3600000)]};
+  },forecastStart);
+  for(const [datum,offset] of Object.entries({MLLW:0,NAVD88:-2.66,MSL:-2.31,MHHW:-4.74})){
+    await p.locator('#datumSelect').selectOption(datum);
+    const result=await inspect();
+    assert.deepEqual(result.range,[1+offset,5+offset]);
+    assert.equal(result.mean,3+offset);
+    assert.equal(result.gapRange,null);
+    const green=([r,g,b,a])=>g>r&&g>b&&a>40;
+    assert.ok(green(result.inside),JSON.stringify(result));
+    assert.ok(!green(result.gap)&&!green(result.outside));
+  }
+  await key.click();
+  await p.waitForFunction(()=>!tsChart.isDatasetVisible(1));
+  assert.ok((await inspect()).inside[3]<40);
+  await key.click();
+  await p.locator('#tsAnnualForecastToggle').click();
+  assert.equal(await p.evaluate(()=>tsChart.data.datasets.length),1);
+  await p.locator('#tsAnnualForecastToggle').click();
+  await p.waitForFunction(()=>tsChart.isDatasetVisible(1));
+  await p.evaluate(start=>{
+    const index=tsChart.data.labels.indexOf(start+12*3600000);
+    tsChart.tooltip.setActiveElements([{datasetIndex:1,index}],tsChart.getDatasetMeta(1).data[index]);
+  },forecastStart);
+  const lines=await p.evaluate(()=>tsChart.tooltip.body[0].lines);
+  assert.match(lines[0],/Forecast: -1\.74 ft MHHW/);
+  assert.match(lines[1],/P10–P90: -3\.74 – 0\.26 ft MHHW/);
+  return {lines,datums:4};
+});
+
 await run('flood outlook shows the end of a midnight window and incomplete coverage at smaller widths',{
   now:'2026-11-04T03:00:00Z',
   viewport:{width:900,height:800},
