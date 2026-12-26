@@ -2481,6 +2481,13 @@ a.brand *{
     }
     :root{--dashboard-font:Inter,Arial,Helvetica,sans-serif}
     body,button,select,input,.leaflet-container{font-family:var(--dashboard-font)}
+    /* Line metrics for the daily ranges and ≥ symbol must stay constant
+       when the browser selects a different platform fallback font. */
+    .liveConditionsCard .curVal,.liveConditionsCard .curLabel,
+    .liveConditionsCard .rangeLab,.liveConditionsCard .rangeWhen,
+    .liveConditionsCard .stageName,.liveConditionsCard .badge,
+    .liveConditionsCard .miniStat,.liveConditionsCard .eventWhen,
+    .liveConditionsCard .eventBadge{line-height:1.22}
     .rangeVal{line-height:1.14}
     .rangeVal,.curVal,.badge,.miniStat,#historicTable td{font-variant-numeric:tabular-nums}
     .historicTableWrap{max-height:min(680px,70vh);overflow-y:auto}

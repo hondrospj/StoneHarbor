@@ -148,6 +148,8 @@ async function run(browser,mobile) {
       const boxes={};
       for(const [key,selector] of Object.entries({
         heading:'#brandName',reading:'#curFt',liveHeading:'.liveConditionsCard h2',
+        ranges:'.todayRange',outlook:'#f48List',stages:'.stages',major:'#majorBadge',
+        summary:'.liveConditionsCard .dashboardExport',forecast:'#tsAnnualForecastToggle',
         water:'#tsChart',csv:'#dashboardExport-tsChart [data-export-format=csv]',
         png:'#dashboardExport-tsChart [data-export-format=png]',cumulative:'#doyCumChart',
         annual:'#annualChart',sea:'#seaLevelChart',monthly:'#monthAvgChart',
