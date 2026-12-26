@@ -13,10 +13,33 @@ const history = require("../assets/individual-high-tides");
 const {validateTides} = require("./refresh_stone_pages");
 const repo = path.resolve(__dirname, "..");
 const origin = "https://hondrospj.github.io/StoneHarbor/";
-const reviewedUI = "f7f53dd1d4588ca9d58191c21c9c072b4185c3593a4d7ed14c4236e68550c17f";
+const reviewedUI = "7b23b95040d9deace5f1d51cc14e52612e8b59b75c076d86ce66e2007c8c21cc";
 const generated = [...forecast, ...tides.DATA_PATHS];
 const mirror = "data/dashboard_tides.json";
+const directories = [
+  "assets",
+  "data",
+  "assets/fonts",
+  "assets/vendor",
+  "assets/vendor/leaflet@1.9.4",
+  "assets/vendor/leaflet@1.9.4/dist",
+  "assets/vendor/leaflet@1.9.4/dist/images"
+];
+const vendorFiles = [
+  "assets/fonts/inter-4.1-latin.woff2",
+  "assets/fonts/inter-4.1-OFL.txt",
+  "assets/vendor/leaflet@1.9.4/LICENSE.txt",
+  "assets/vendor/leaflet@1.9.4/dist/images/layers-2x.png",
+  "assets/vendor/leaflet@1.9.4/dist/images/layers.png",
+  "assets/vendor/leaflet@1.9.4/dist/images/marker-icon-2x.png",
+  "assets/vendor/leaflet@1.9.4/dist/images/marker-icon.png",
+  "assets/vendor/leaflet@1.9.4/dist/images/marker-shadow.png",
+  "assets/vendor/leaflet@1.9.4/dist/leaflet.css",
+  "assets/vendor/leaflet@1.9.4/dist/leaflet.js",
+  "assets/vendor/leaflet@1.9.4/dist/leaflet.js.map"
+];
 const files = [
+  ...vendorFiles,
   ...generated, mirror, "assets/chart.umd.js", "assets/chart-license.txt", "assets/individual-high-tides.js", "assets/shorelysafe",
   tides.PROJECTIONS_PATH, "data/experimental_petss_guidance.json", "data/fresh_primary_audit.json",
   "data/gauge_pipeline_v2.json", "data/high_tide_provenance.json", "data/official_thresholds.json",
@@ -52,12 +75,12 @@ function packDashboardTides(cache) {
 }
 
 async function validateSite(site, mode) {
-  const expected = new Set(["assets", "data", ...files]);
+  const expected = new Set([...directories, ...files]);
   if (mode === "stage") expected.delete(mirror);
   for (const name of await fs.readdir(site, {recursive:true})) {
     if (!expected.delete(name)) throw new Error("Unexpected Pages artifact entry: " + name);
     const stat = await fs.lstat(path.join(site, name));
-    const directory = name === "assets" || name === "data";
+    const directory = directories.includes(name);
     if (directory ? !stat.isDirectory() : !stat.isFile())
       throw new Error("Unexpected Pages file type: " + name);
   }
@@ -77,7 +100,7 @@ async function validateSite(site, mode) {
 
 async function stage(site, source = repo) {
   await fs.mkdir(site);
-  for (const folder of ["assets", "data"]) await fs.mkdir(path.join(site, folder));
+  for (const folder of directories) await fs.mkdir(path.join(site, folder));
   for (const name of files) {
     if (name === mirror) continue;
     const input = path.join(source, tracked(name));

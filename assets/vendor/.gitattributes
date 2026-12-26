@@ -1,0 +1,2 @@
+# These upstream files use mixed line endings and browser integrity checks.
+leaflet@1.9.4/dist/* -text whitespace=cr-at-eol

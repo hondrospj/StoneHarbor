@@ -90,7 +90,7 @@ test("annual tooltips display nonzero forecasts and totals as expected counts", 
     rightFloodAxisConfig:() => ({}),
     attachChartZoom:() => {}
   });
-  for (const name of ["annualPredictionBounds", "annualTooltipFooter", "ensureAnnual"]) {
+  for (const name of ["annualPredictionBounds", "annualTooltipFooter", "syncAnnualYearPicker", "ensureAnnual"]) {
     const source = html.match(new RegExp(`^function ${name}\\([^\\n]*\\)\\{[\\s\\S]*?^}(?=\\s*^function )`, "m"))[0];
     vm.runInContext(source, scope);
   }

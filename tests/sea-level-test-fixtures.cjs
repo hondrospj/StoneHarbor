@@ -13,7 +13,7 @@ const monthlyMeanResponse={
 };
 function dailyPayload(rows){
   return {value:{timeSeries:[{sourceInfo:{siteCode:[{value:"01411360"}]},
-    variable:{variableCode:[{value:"72279"}],unit:{unitCode:"ft"},noDataValue:-999999},
+    variable:{variableCode:[{value:"72279"}],unit:{unitCode:"ft"},options:{option:[{optionCode:"00003"}]},noDataValue:-999999},
     values:[{value:rows.map(row=>({dateTime:row.t||row.date,value:String(row.ft)}))}]}]}};
 }
 module.exports={monthlyMeanResponse,dailyPayload};

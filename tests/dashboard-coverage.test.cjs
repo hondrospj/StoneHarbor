@@ -53,7 +53,7 @@ test("observed annual totals stay concise for current, complete and partial year
   const ctx=context(coverage);
   for(const [year,total] of [[2020,1],[2022,2],[2023,0],[2026,43],[2026,46]]){
     const footer=ctx.annualTooltipFooter([{label:String(year)}],total);
-    assert.deepEqual(Array.from(footer),[`Total: ${total} flooding high tides`]);
+    assert.deepEqual(Array.from(footer),[`Total: ${total} flooding high ${total===1?"tide":"tides"}`]);
   }
   assert(html.includes("return annualTooltipFooter(items,total)"));
   assert.doesNotMatch(html,/Recorded tides;|cycles available|Archive through|Averages use completed months/);

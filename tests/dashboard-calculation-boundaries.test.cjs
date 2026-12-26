@@ -26,7 +26,7 @@ function harness(){
   vm.runInContext(source("compareFeet",true),ctx);
   for(const name of ["mllwToDatum","datumToMllw","datumToDatum","toDisplayFtFromNavd","toDisplayFtFromMllw",
     "fromDisplayToNavd","classifyByNavd","stageNameFromDisplayFt","colorForFtDisplay","interpFtAtMs","stageRank",
-    "splitIntervalByFloodThresholds","buildExactFloodAccounting","filterSpikes15Min","applyFilter"]){
+    "splitIntervalByFloodThresholds","buildExactFloodAccounting","filterSpikes15Min","dashboardHistoryReady","applyFilter"]){
     vm.runInContext(source(name),ctx);
   }
   return ctx;

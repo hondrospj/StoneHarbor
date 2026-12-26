@@ -1,0 +1,29 @@
+name: Windows dashboard browser check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dashboard:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Preserve original asset line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install pinned Playwright client
+        run: npm ci --prefix tools/browser-check --ignore-scripts --no-audit --no-fund
+      - name: Install headless Chromium
+        run: node tools/browser-check/node_modules/playwright-core/cli.js install chromium --only-shell
+      - name: Check layout and validate PNG and CSV downloads
+        env:
+          DASHBOARD_PLAYWRIGHT_MODULE: ${{ github.workspace }}\tools\browser-check\node_modules\playwright-core
+        run: node tests/dashboard-exports.cjs

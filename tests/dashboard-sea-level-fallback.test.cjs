@@ -20,7 +20,7 @@ function harness({cacheBody=null,dailyRows=null,dailyBody=null,dailyEmpty=false,
   const calls=[],warnings=[];let rendered=0;
   class FixedDate extends Date { constructor(...args){super(...(args.length?args:[now]));} }
   const ctx=vm.createContext({Date:FixedDate,URL,AbortSignal,console:{warn:(...args)=>warnings.push(args.map(String).join(" "))},
-    GAUGE_TYPE:gauge,GAUGE_DISPLAY_NAME:"Stone Harbor",USGS_SITE:"01411360",USGS_PARAM_PRIMARY:"72279",NOAA_SEA_LEVEL_STATION_CANDIDATES:["8557380"],
+    SEA_LEVEL_HISTORY_BEGIN_DATE:"19000101",GAUGE_TYPE:gauge,GAUGE_DISPLAY_NAME:"Stone Harbor",USGS_SITE:"01411360",USGS_PARAM_PRIMARY:"72279",NOAA_SEA_LEVEL_STATION_CANDIDATES:["8557380"],
     getESTParts:date=>({y:date.getUTCFullYear(),m:date.getUTCMonth()+1}),
     SEA_LEVEL_JSON_PATH_CANDIDATES:["data/sealevel.json","../data/sealevel.json","/data/sealevel.json"],
     SEA_LEVEL_MIN_DAILY_VALUES_PER_MONTH:20,SEA_LEVEL_EXCLUDED_USGS_MONTHS:{},DOY_ANNUAL_FORECAST_ENABLED:false,
@@ -42,7 +42,7 @@ function harness({cacheBody=null,dailyRows=null,dailyBody=null,dailyEmpty=false,
     "normalizeSeaLevelRegression","normalizeSeaLevelJson","monthKeyFromDate","decimalYearFromMonth",
     "computeMonthlySeaLevel","filterSeaLevelMonthlyQuality","validSeaLevelMonths","seaLevelBaseline","seaLevelLinearRegression",
     "seaLevelRegression","fetchSeaLevelJson","fetchUSGSDailySeaLevel","fetchNOAAMonthlySeaLevel","fetchDailySeaLevel",
-    "applySeaLevelSnapshot","supplementSeaLevelMonths","updateSeaLevelTrends",
+    "extendSeaLevelRegression","applySeaLevelSnapshot","supplementSeaLevelMonths","updateSeaLevelTrends",
     "monthRange","buildSeaLevelDatasets","seaLevelSeasonalCycleByMonth"];
   vm.runInContext(source("fetchSeaLevelFallback",true),ctx);
   for(const name of names)vm.runInContext(source(name),ctx);
@@ -97,6 +97,12 @@ test("the full USGS daily fallback selects the configured gauge even when anothe
   const state=await harness({dailyBody}).update();
   assert.equal(state.source,"USGS daily values");
   assert(Math.abs(state.monthly[0].ft-cached.monthly[0].ft)<0.0001);
+});
+test("USGS daily means require the requested statistic code",async()=>{
+  const dailyBody=dailyPayload(cached.daily);
+  dailyBody.value.timeSeries[0].variable.options.option[0].optionCode="00001";
+  const h=harness({dailyBody});
+  assertMonthlyState(h,await h.update());
 });
 test("the cached trend keeps its slope and adopts the same zero point as the observations",async()=>{
   const h=harness({cacheBody:cached}),state=await h.update();
