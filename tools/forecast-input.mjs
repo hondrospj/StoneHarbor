@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import {createHash} from 'node:crypto';
 
 // Exercise the dashboard's actual station parser with an in-memory, invented cycle.
 export function checkForecastInput(source, check) {
@@ -37,12 +38,18 @@ export function checkForecastInput(source, check) {
     const manifest = {
       issue_utc:t(0), status:'passed', experimental:true, weather_paths:103, forecast_hours:hours,
       mapForecast:{sourceType:'SHORELYSAFE_V41_WEIGHTED_ECMWF_103_PATHS',stationId:'8535581',
-        usgsGaugeId:'01411360',mapDatum:'NAVD88',sourceCycleUtc:t(0)}
+        usgsGaugeId:'01411360',mapDatum:'NAVD88',sourceCycleUtc:t(0),issuedUtc:t(0),
+        sourceDatum:'MLLW',weatherPaths:103,experimental:true}
     };
     const level = v => typeof v === 'number' ? v + context.OFFSET_FROM_MLLW.NAVD88 : v;
     const lines = ['issue_utc,valid_time_utc,lead_hours,weighted_mean_ft_NAVD88,weighted_p10_ft_NAVD88,weighted_p90_ft_NAVD88'];
     points.forEach((p,i) => lines.push([t(0),p?.t,i+1,level(p?.fcst),level(p?.source_twl10p),level(p?.source_twl90p)].join(',')));
-    return context.parseStoneHarborV41(manifest,lines.join('\n'),now);
+    const csv = lines.join('\n');
+    const sha256 = createHash('sha256').update(csv).digest('hex');
+    manifest.files = {'latest.csv':{sha256}};
+    manifest.mapForecast.sourceCsvSha256 = sha256;
+    alter(manifest,manifest.mapForecast);
+    return context.parseStoneHarborV41(manifest,csv,now);
   };
   const run = read();
   check('issued forecasts retain zero, signed levels, timestamps and both bounds',()=>{
@@ -56,6 +63,21 @@ export function checkForecastInput(source, check) {
   check('the run expires immediately beyond the configured age limit',()=>{
     assert.equal(read(undefined,issue+lifetime*hour).points.length,hours);
     assert.throws(()=>read(undefined,issue+lifetime*hour+1));
+  });
+  if(!shared)check('both Stone Harbor sources reject foreign stations and incorrect map datums',()=>{
+    for (const alter of [
+      (_,map)=>{map.stationId='8536110';}, (_,map)=>{map.usgsGaugeId='01411355';},
+      (_,map)=>{map.mapDatum='MLLW';}, m=>{m.weather_paths=124;},
+    ])assert.throws(()=>read(undefined,undefined,alter),/station, datum, or issue/);
+  });
+  // Pages uses a pure V41 feed. The separate root deployment accepts a blend.
+  if(!shared && constant('FORECAST_WINDOW_HOURS') === null)check('Stone Harbor Pages rejects missing or contradictory V41 metadata',()=>{
+    for (const alter of [
+      m=>{delete m.files['latest.csv'];}, (_,map)=>{delete map.sourceCsvSha256;},
+      (_,map)=>{delete map.issuedUtc;}, (_,map)=>{map.issuedUtc=t(-1);},
+      (_,map)=>{delete map.sourceDatum;}, (_,map)=>{map.weatherPaths=102;},
+      (_,map)=>{map.experimental=false;}, m=>{m.replay=true;}
+    ])assert.throws(()=>read(undefined,undefined,alter),/station, datum, or issue/);
   });
   if(shared)check('reject replays, mixed cycles, corrupt family weights and invalid build times',()=>{
     for(const alter of [
