@@ -7,7 +7,7 @@ const {constant, extract, inspectRepo, merge, read, verifyHtml} = require("../to
 
 const root = path.resolve(__dirname,"..");
 const pages = inspectRepo(root);
-const sharedHash = "9fc7c950801782fb9f83cc93b117807adb43896a96e3fa90788bc2537b1b0944";
+const sharedHash = "2c389df87761b5c73cc289dd818f9bfa4e071f261adf78df89246e56a2d9fcad";
 const assetHash = "d8d46fc0678277a3e557e94fa32d5aba2c3f551c7f301c2713fa1fadb0a96bc8";
 const archive = JSON.parse(read(path.join(root,"data/peaks_navd88.json")));
 const forecast = JSON.parse(read(path.join(root,"data/future_flood_counts.json")));
@@ -43,6 +43,49 @@ for(const {file,hash,assets,site,agency} of pages){
     assert(local.get("observation-label").includes(agency));
     assert.equal(local.get("archive-library").includes("individual-high-tides.js"),
       constant(config,"HISTORY_INDIVIDUAL_TIDES"));
+  });
+
+  test(name+" separates the hazard end from bulletin expiry",()=>{
+    const alertBody={}, alertTitle={}, alertBanner={style:{}};
+    const context=vm.createContext({
+      Date,COASTAL_ALERT_PRIORITY:{watch:1},fmtESTFull:ms=>new Date(ms).toISOString(),
+      coastalAlertExpiryTimer:null,clearTimeout:noop,setTimeout:noop,alertBody,alertTitle,alertBanner
+    });
+    for(const fn of ["currentCoastalAlerts","coastalAlertFromFeature","renderCoastalAlerts"]){
+      vm.runInContext(method(fn),context);
+    }
+    const expires=new Date(Date.now()+hour).toISOString();
+    const ends=new Date(Date.now()+4*hour).toISOString();
+    const show=properties=>{
+      context.lastCoastalAlerts=context.currentCoastalAlerts([{properties:{event:"Coastal Flood Watch",...properties}}]);
+      context.renderCoastalAlerts(false);
+      assert.equal(alertBanner.style.display,"block");
+      return alertBody.textContent;
+    };
+    assert.equal(show({ends,expires}),"Ends: "+ends+" ET");
+    assert.equal(context.lastCoastalAlerts[0].validUntil,Date.parse(expires));
+    assert.equal(show({expires}),"Message expires: "+expires+" ET");
+    assert.equal(show({ends:"unknown",expires}),"Message expires: "+expires+" ET");
+    assert.equal(show({}),"End time unavailable");
+  });
+
+  test(name+" distinguishes cached high tides from a continuous observation series",()=>{
+    const context=vm.createContext({});
+    for(const fn of ["tsObservedDataset","buildTsLineLegendLabels"]) vm.runInContext(method(fn),context);
+    const legend=cachedHighs=>{
+      const ds=context.tsObservedDataset([1,null,2],{cachedHighs});
+      const chart={data:{datasets:[ds]},isDatasetVisible:()=>true};
+      const [item]=context.buildTsLineLegendLabels(chart);
+      assert.equal(item.text,ds.label);
+      assert.equal(ds.showLine,!cachedHighs);
+      return item;
+    };
+    const live=legend(false),cached=legend(true);
+    assert.equal(cached.legendKey,live.legendKey);
+    assert.equal(cached.text,"Observed highs (cached)");
+    assert.equal(cached.pointStyle,"circle");
+    assert.equal(live.text,"Observed");
+    assert.equal(live.pointStyle,"line");
   });
 
   test(name+" keeps exact stage boundaries and labels in every datum",()=>{

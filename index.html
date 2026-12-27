@@ -18,7 +18,7 @@
   <link rel="preload" as="script" href="assets/chart.umd.js">
 <!-- end-station:metadata -->
   <style>#monthAvgMeta:empty, #doyMeta:empty, #seaLevelMeta:empty {display:none}</style>
-  <style id="dashboard-highlands-ui-20261019" data-ui-sha256="59c1c45ff67cd8a511c96390adcb8f84895bfeafe3e27a55d856504379adb95e">
+  <style id="dashboard-highlands-ui-20261019" data-ui-sha256="3222899c090bf740bdc51e8a25360e9d859afa992de25512a38423046756494f">
 
 :root{
   --bg:#0b1220;
@@ -2000,6 +2000,12 @@ a.brand *{
       height:3px;
       background:var(--shorely-legend-color, rgba(234,240,255,.86));
       border-radius:999px;
+    }
+    .shorelyLegendSwatch.isPoint{
+      width:10px;
+      height:10px;
+      border-radius:50%;
+      background:var(--shorely-legend-color);
     }
     .shorelyLegendSwatch.isDashed{
       background:repeating-linear-gradient(90deg, var(--shorely-legend-color, rgba(234,240,255,.86)) 0 7px, transparent 7px 12px);
@@ -4785,7 +4791,8 @@ function coastalAlertFromFeature(feature){
     priority:COASTAL_ALERT_PRIORITY[kind] ?? 0,
     sent:Date.parse(p.sent) || 0,
     headline:typeof p.headline === "string" ? p.headline : "",
-    displayEnd:Number.isFinite(ends) ? ends : expires,
+    ends,
+    expires,
     validUntil:validityTimes.length ? Math.min(...validityTimes) : null
   };
 }
@@ -4802,8 +4809,9 @@ function renderCoastalAlerts(unavailable){
   const details = [];
   if(alert){
     if(alert.headline) details.push(alert.headline);
-    const ends = Number.isFinite(alert.displayEnd) ? `${fmtESTFull(alert.displayEnd)} ET` : "—";
-    details.push(`Ends: ${ends}`);
+    if(Number.isFinite(alert.ends)) details.push(`Ends: ${fmtESTFull(alert.ends)} ET`);
+    else if(Number.isFinite(alert.expires)) details.push(`Message expires: ${fmtESTFull(alert.expires)} ET`);
+    else details.push("End time unavailable");
     if(unavailable) details.push("NWS alert checks unavailable. Showing the last confirmed alert.");
     if(alert.validUntil !== null){
       const delay = Math.min(alert.validUntil - now, 2147483647);
@@ -6265,11 +6273,12 @@ function annualMonthTickCallback(labels){
 function buildTsLineLegendLabels(chart){
   return (chart?.data?.datasets || [])
     .map((ds, datasetIndex) => {
-      const label = ds?.label === "Observed highs (cached)" ? "Observed" : (ds?.label || "");
-      if(label !== "Observed" && label !== "Forecast") return null;
+      const label = ds?.label;
+      if(label !== "Observed" && label !== "Observed highs (cached)" && label !== "Forecast") return null;
       const isForecast = label === "Forecast";
       return {
-        text: isForecast ? "Forecast" : label,
+        text: label,
+        legendKey: isForecast ? "Forecast" : "Observed",
         datasetIndex,
         hidden: chart ? !chart.isDatasetVisible(datasetIndex) : !!ds?.hidden,
         fillStyle:"rgba(0,0,0,0)",
@@ -6277,7 +6286,7 @@ function buildTsLineLegendLabels(chart){
         fontColor:"rgba(234,240,255,.9)",
         lineWidth:isForecast ? 3.2 : 3,
         lineDash:isForecast ? [9, 5] : [],
-        pointStyle:"line",
+        pointStyle:ds.showLine === false ? "circle" : "line",
         rotation:0
       };
     })
@@ -10248,6 +10257,7 @@ setInterval(refreshDashboard, 5*60*1000);
 
   function legendSwatchClass(item, chart){
     const dataset = item?.dataset;
+    if(chart?.canvas?.id === "tsChart" && dataset?.showLine === false) return "isPoint";
     const label = String(item?.text || "").toLowerCase();
     const chartType = dataset?.type || chart?.config?.type || "";
     const dashed = (Array.isArray(item?.lineDash) && item.lineDash.length) || (Array.isArray(dataset?.borderDash) && dataset.borderDash.length);
@@ -10319,7 +10329,9 @@ setInterval(refreshDashboard, 5*60*1000);
     let slot = 0;
     for(const item of chartLegendItems(chart)){
       if(!Number.isInteger(Number(item.datasetIndex))) continue;
-      const key = String(item.text);
+      // A transition between the live series and cached highs changes the label,
+      // but preserves the same control, keyboard focus and visibility choice.
+      const key = String(item.legendKey ?? item.text);
       let button = Array.from(remaining).find(node => node.dataset.shorelyLegendKey === key);
       if(button){
         remaining.delete(button);
@@ -10332,15 +10344,16 @@ setInterval(refreshDashboard, 5*60*1000);
         check.setAttribute("aria-hidden", "true");
         const text = document.createElement("span");
         text.className = "shorelyLegendText";
-        text.textContent = key;
         button.append(check, document.createElement("span"), text);
       }
+      const label = String(item.text);
+      if(button.children[2].textContent !== label) button.children[2].textContent = label;
       const visible = legendItemVisible(chart, item);
       const swatchClass = legendSwatchClass(item, chart);
       const color = legendSwatchColor(item, "rgba(234,240,255,.86)", swatchClass);
       button.className = "shorelyLegendItem" + (visible ? "" : " isOff");
       button.setAttribute("aria-pressed", String(visible));
-      button.title = (visible ? "Hide " : "Show ") + key;
+      button.title = (visible ? "Hide " : "Show ") + label;
       const swatch = button.children[1];
       swatch.className = "shorelyLegendSwatch " + swatchClass;
       if(item.dataset?._forecastRange) swatch.classList.add("hasForecastBand");
@@ -10856,7 +10869,8 @@ setInterval(refreshDashboard, 5*60*1000);
       if(left + width > 1870){ left=52; top+=42; }
       const raw = ds._kind === "range" || ds._kind === "seasonalForecastRangeHigh" || view.chart.config.type === "bar"
         ? ds.backgroundColor : ds.borderColor;
-      keys.push({label,left,top,color:(Array.isArray(raw) ? raw[0] : raw) || "#94a3b8",dashed:!!ds.borderDash?.length});
+      keys.push({label,left,top,color:(Array.isArray(raw) ? raw[0] : raw) || "#94a3b8",
+        dashed:!!ds.borderDash?.length,point:id==="tsChart" && ds.showLine===false});
       left += width;
     }
     canvas.width=1920;
@@ -10881,10 +10895,19 @@ setInterval(refreshDashboard, 5*60*1000);
       line(detail,23,"#a9b6d3",52,151);
       drawPlot(view,ctx);
       for(const key of keys) {
-        ctx.strokeStyle=key.color;
-        ctx.lineWidth=8;
-        ctx.setLineDash(key.dashed ? [12,6] : []);
-        ctx.beginPath();ctx.moveTo(key.left,key.top-8);ctx.lineTo(key.left+42,key.top-8);ctx.stroke();
+        ctx.beginPath();
+        if(key.point){
+          ctx.fillStyle=key.color;
+          ctx.arc(key.left+21,key.top-8,8,0,Math.PI*2);
+          ctx.fill();
+        }else{
+          ctx.strokeStyle=key.color;
+          ctx.lineWidth=8;
+          ctx.setLineDash(key.dashed ? [12,6] : []);
+          ctx.moveTo(key.left,key.top-8);
+          ctx.lineTo(key.left+42,key.top-8);
+          ctx.stroke();
+        }
         line(key.label,23,"#eaf0ff",key.left+55,key.top,1730);
       }
       line("Shorely Safe  ·  Exported "+et.format(new Date(site.time)),21,"#a9b6d3",52,top+58);
