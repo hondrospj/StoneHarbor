@@ -5900,7 +5900,9 @@ function applyTsDateAxis(labels){
   x.ticks = {
     ...(x.ticks || {}),
     color:"rgba(169,182,211,.9)",
-    autoSkip:false,
+    // Fit the calendar labels to the actual plot, including the wider PNG canvas.
+    autoSkip:true,
+    autoSkipPadding:20,
     maxRotation:0,
     minRotation:0,
     font:context=>({size:context.chart.width < 340 ? 10 : 12}),
@@ -10311,42 +10313,48 @@ setInterval(refreshDashboard, 5*60*1000);
     // Inspect focus when the queued redraw runs, respecting any newer input.
     const focusedKey = legend.contains(document.activeElement)
       ? document.activeElement.closest("button")?.dataset.shorelyLegendKey : null;
-    legend.innerHTML = "";
-
+    // A resize or data refresh can finish between pointerdown and click.
+    // Keep the button and its hit target mounted while the series is unchanged.
+    const remaining = new Set(legend.children);
+    let slot = 0;
     for(const item of chartLegendItems(chart)){
-      const index = Number(item.datasetIndex);
-      if(!Number.isInteger(index)) continue;
+      if(!Number.isInteger(Number(item.datasetIndex))) continue;
+      const key = String(item.text);
+      let button = Array.from(remaining).find(node => node.dataset.shorelyLegendKey === key);
+      if(button){
+        remaining.delete(button);
+      }else{
+        button = document.createElement("button");
+        button.type = "button";
+        button.dataset.shorelyLegendKey = key;
+        const check = document.createElement("span");
+        check.className = "shorelyLegendCheck";
+        check.setAttribute("aria-hidden", "true");
+        const text = document.createElement("span");
+        text.className = "shorelyLegendText";
+        text.textContent = key;
+        button.append(check, document.createElement("span"), text);
+      }
       const visible = legendItemVisible(chart, item);
       const swatchClass = legendSwatchClass(item, chart);
       const color = legendSwatchColor(item, "rgba(234,240,255,.86)", swatchClass);
-      const button = document.createElement("button");
-      button.type = "button";
       button.className = "shorelyLegendItem" + (visible ? "" : " isOff");
-      button.dataset.shorelyLegendKey = String(item.text);
-      button.setAttribute("aria-pressed", visible ? "true" : "false");
-      button.title = (visible ? "Hide " : "Show ") + item.text;
-
-      const check = document.createElement("span");
-      check.className = "shorelyLegendCheck";
-      check.setAttribute("aria-hidden", "true");
-
-      const swatch = document.createElement("span");
+      button.setAttribute("aria-pressed", String(visible));
+      button.title = (visible ? "Hide " : "Show ") + key;
+      const swatch = button.children[1];
       swatch.className = "shorelyLegendSwatch " + swatchClass;
       if(item.dataset?._forecastRange) swatch.classList.add("hasForecastBand");
       swatch.style.setProperty("--shorely-legend-color", color);
-      if(swatch.classList.contains("isBox")) swatch.style.background = color;
-
-      const text = document.createElement("span");
-      text.className = "shorelyLegendText";
-      text.textContent = item.text;
-
-      button.append(check, swatch, text);
-      button.addEventListener("click", event => {
+      swatch.style.background = swatch.classList.contains("isBox") ? color : "";
+      // Refresh the dataset reference without accumulating click listeners.
+      button.onclick = event => {
         event.preventDefault();
         applyLegendClick(chart, item);
-      });
-      legend.appendChild(button);
+      };
+      const current = legend.children[slot++];
+      if(button !== current) legend.insertBefore(button, current || null);
     }
+    for(const obsolete of remaining) obsolete.remove();
     if(focusedKey != null && document.activeElement === document.body){
       Array.from(legend.querySelectorAll("button"))
         .find(button => button.dataset.shorelyLegendKey === focusedKey)?.focus({preventScroll:true});

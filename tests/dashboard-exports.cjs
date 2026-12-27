@@ -229,6 +229,61 @@ async function run(browser,mobile) {
     console.log('DASHBOARD_LAYOUT '+JSON.stringify({town,engine,mobile,...layout}));
     assert.ok(layout.boxes.heading && layout.boxes.water && layout.boxes.csv && layout.boxes.png);
     assert.ok(layout.pageWidth<=layout.width+1,'page overflow');
+    // Canvas label collisions do not change the document's scroll width.
+    const dates=await page.evaluate(()=>{
+      const chart=Chart.getChart('tsChart'), x=chart.options.scales.x;
+      const saved={min:x.min, max:x.max};
+      const labels=chart.data.labels.slice();
+      try {
+        x.min=Date.parse('2026-12-25T20:00:00Z');
+        x.max=Date.parse('2027-01-01T12:00:00Z');
+        chart.update('none');
+        const ticks=chart.scales.x.getLabelItems();
+        let end=-Infinity, gap=Infinity;
+        for(const {font,label,options} of ticks){
+          const ctx=chart.ctx;
+          ctx.save();
+          ctx.font=font.string;
+          const half=ctx.measureText(label).width/2;
+          ctx.restore();
+          const center=options.translation[0];
+          gap=Math.min(gap,center-half-end);
+          end=center+half;
+        }
+        return {count:ticks.length, gap, intact:labels.length===chart.data.labels.length &&
+          labels.every((v,i)=>v===chart.data.labels[i])};
+      } finally {
+        for(const key of ['min','max']){
+          if(saved[key]===undefined) delete chart.options.scales.x[key];
+          else chart.options.scales.x[key]=saved[key];
+        }
+        chart.update('none');
+      }
+    });
+    assert.ok(dates.intact && dates.count >= (mobile ? 3 : 7) && dates.gap >= 4,
+      'Water chart date spacing '+JSON.stringify(dates));
+    // A queued chart relayout can run between the press and release of a legend item.
+    if(!mobile){
+      const label=page.locator('#shorelyLegend-tsChart [data-shorely-legend-key="Observed"] .shorelyLegendText');
+      const visible=()=>page.evaluate(()=>Chart.getChart('tsChart').isDatasetVisible(0));
+      assert.equal(await visible(),true);
+      const {x,y}=await label.evaluate(el=>{
+        el.scrollIntoView({block:'center',behavior:'instant'});
+        const rect=el.getBoundingClientRect();
+        return {x:rect.left+rect.width/2,y:rect.top+rect.height/2};
+      });
+      await page.mouse.move(x,y);
+      await page.mouse.down();
+      try {
+        await page.evaluate(()=>{
+          Chart.getChart('tsChart').update('none');
+          return new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())));
+        });
+      } finally { await page.mouse.up(); }
+      assert.equal(await visible(),false,'Legend click was lost during a chart refresh');
+      await label.click();
+      assert.equal(await visible(),true,'Legend did not restore the observed series');
+    }
     const click=control=>mobile?control.tap():control.click();
     const button=(id,fmt)=>page.locator('#dashboardExport-'+id+' [data-export-format='+fmt+']');
     async function save(id,fmt='csv') {
