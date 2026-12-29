@@ -117,11 +117,20 @@ async function save(site, source = repo) {
   return generated.map(tracked);
 }
 
-async function verify(site, {fetchImpl = fetch, attempts = 10, retryMs = 15000} = {}) {
+// A manual display release may change only the reviewed HTML. Check every
+// other file against Pages first, then verify the full site after deployment.
+async function verifyUnchanged(site, options) {
+  return verifyFiles(site, files.filter(name => name !== "index.html"), options);
+}
+
+async function verify(site, options) {
+  return verifyFiles(site, [...files, ""], options);
+}
+
+async function verifyFiles(site, names, {fetchImpl = fetch, attempts = 10, retryMs = 15000} = {}) {
   await validateSite(site, "verify");
   const pending = new Map();
-  for (const name of files) pending.set(name, sha256(await fs.readFile(path.join(site, name))));
-  pending.set("", pending.get("index.html"));
+  for (const name of names) pending.set(name, sha256(await fs.readFile(path.join(site, name || "index.html"))));
   for (let i = 0; i < attempts; i++) {
     const release = Date.now() + "-" + i;
     await Promise.all([...pending].map(async ([name, expected]) => {
@@ -139,12 +148,12 @@ async function verify(site, {fetchImpl = fetch, attempts = 10, retryMs = 15000} 
   throw new Error("Pages verification failed: " + [...pending.keys()].map(name => name || "/").join(", "));
 }
 
-module.exports = {files, stage, save, verify, packDashboardTides};
+module.exports = {files, stage, save, verify, verifyUnchanged, packDashboardTides};
 if (require.main === module) {
   const [command, site] = process.argv.slice(2);
-  if (!site || !["stage", "save", "verify"].includes(command))
-    throw new Error("Usage: node tools/stone_pages_site.js stage|save|verify SITE");
-  ({stage, save, verify})[command](path.resolve(site)).then(result => {
+  if (!site || !["stage", "save", "verify", "verify-unchanged"].includes(command))
+    throw new Error("Usage: node tools/stone_pages_site.js stage|save|verify|verify-unchanged SITE");
+  ({stage, save, verify, "verify-unchanged":verifyUnchanged})[command](path.resolve(site)).then(result => {
     if (command === "save") console.log(result.join("\n"));
     if (command === "verify") console.log("Verified the live dashboard and all " + files.length + " public file hashes.");
   }).catch(error => { console.error(error); process.exitCode = 1; });

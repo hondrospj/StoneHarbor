@@ -165,6 +165,15 @@ test("live verification retries a stale hash and rejects a persistent mismatch",
   await publication.verify(site, {fetchImpl, attempts:2, retryMs:0});
   assert.equal(indexCalls, 2);
   assert.equal(mirrorCalls, 2);
+  const seen = new Set();
+  const check = async url => {
+    seen.add(new URL(url).pathname.slice("/StoneHarbor/".length));
+    return fetchImpl(url);
+  };
+  await publication.verifyUnchanged(site, {fetchImpl:check, attempts:1});
+  assert.deepEqual(seen, new Set(publication.files.filter(name=>name!=="index.html")));
+  mirrorCalls = 0;
+  await assert.rejects(publication.verifyUnchanged(site, {fetchImpl:check, attempts:1}), /dashboard_tides/);
   indexCalls = 0;
   await assert.rejects(publication.verify(site, {fetchImpl, attempts:1}), /verification failed: \//);
   await fs.writeFile(path.join(site, mirror), "{}");

@@ -5,6 +5,11 @@ on:
     # PETSS station archives arrive about six hours and 15 minutes after issuance.
     - cron: "35 0,6,12,18 * * *"
   workflow_dispatch:
+    inputs:
+      publish_ui_only:
+        description: Publish the reviewed dashboard only if all assets and data match the live site
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -47,6 +52,10 @@ jobs:
           set -euo pipefail
           site="$RUNNER_TEMP/stone-dashboard"
           node tools/stone_pages_site.js stage "$site"
+          if [[ "${{ github.event_name == 'workflow_dispatch' && inputs.publish_ui_only }}" == "true" ]]; then
+            node tools/stone_pages_site.js verify-unchanged "$site"
+            exit 0
+          fi
           node tools/refresh_stone_pages.js "$site"
           node tools/stone_pages_site.js save "$site" > "$RUNNER_TEMP/stone-files"
           git add --pathspec-from-file="$RUNNER_TEMP/stone-files"
@@ -79,12 +88,12 @@ jobs:
         run: node tools/stone_pages_site.js verify "$RUNNER_TEMP/stone-dashboard"
 
   refresh-forecast:
-    if: vars.SHORELYSAFE_CUPAJOE_ENABLED == 'true'
+    if: vars.SHORELYSAFE_CUPAJOE_ENABLED == 'true' && !inputs.publish_ui_only
     uses: ./.github/workflows/refresh-dashboard-petss.yml
     secrets: inherit
   refresh-individual-high-tides:
     # Both jobs publish to the same apps. Keep them serial, even if PETSS fails.
     needs: refresh-forecast
-    if: ${{ !cancelled() && vars.SHORELYSAFE_CUPAJOE_ENABLED == 'true' }}
+    if: ${{ !cancelled() && vars.SHORELYSAFE_CUPAJOE_ENABLED == 'true' && !inputs.publish_ui_only }}
     uses: ./.github/workflows/refresh-selected-high-tides.yml
     secrets: inherit
