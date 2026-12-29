@@ -244,3 +244,35 @@ test("monthly fallback retains chronological explicit months without changing pr
   assert.deepEqual(Array.from(months),Array.from(months).sort());
   assert.deepEqual(monthlyBody,original);
 });
+
+test("an older snapshot cannot replace accepted monthly values, with or without an ETag", async()=>{
+  for(const useTag of [false,true]){
+    const h=harness({now:"2026-08-04T16:00:00Z"});
+    const sample=(updated_utc,ft)=>({
+      station:"01411360",datum:"NAVD88",updated_utc,
+      monthly:[{month:"2026-05",days:30,ft:0.1},{month:"2026-06",days:29,ft},
+        {month:"2026-07",days:30,ft:0.3}]
+    });
+    let response,revision=0;
+    h.ctx.fetchWithTimeout=async()=>({
+      ok:true,json:async()=>response,
+      headers:{get:()=>useTag ? String(++revision) : null}
+    });
+    response=sample('2026-08-02T00:00:00Z',0.2);
+    const first=await h.ctx.fetchSeaLevelJson();
+    response=sample('2026-08-01T00:00:00Z',0.9);
+    assert.deepEqual((await h.ctx.fetchSeaLevelJson()).monthly,first.monthly);
+    response.monthly.pop();
+    assert.deepEqual((await h.ctx.fetchSeaLevelJson()).monthly,first.monthly);
+    delete response.updated_utc;
+    assert.deepEqual((await h.ctx.fetchSeaLevelJson()).monthly,first.monthly);
+    // The next publication legitimately corrects June and removes July.
+    response=sample('2026-08-03T12:00:00Z',0.25);
+    response.monthly.pop();
+    const corrected=await h.ctx.fetchSeaLevelJson();
+    assert.equal(corrected.monthly.at(-1).month,'2026-06');
+    assert.equal(corrected.monthly.at(-1).ft,0.25);
+    response=sample('2026-08-02T00:00:00Z',0.2);
+    assert.deepEqual((await h.ctx.fetchSeaLevelJson()).monthly,corrected.monthly);
+  }
+});

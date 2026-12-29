@@ -14,7 +14,7 @@ const {validateTides} = require("./refresh_stone_pages");
 const repo = path.resolve(__dirname, "..");
 const origin = "https://hondrospj.github.io/StoneHarbor/";
 // Pin the complete reviewed Pages UI, excluding only the generated projection assignment.
-const reviewedUI = "90d4a77676ef23ddaddf5e89b6a954349a52bd6e03fec33e34ec320f9e428245";
+const reviewedUI = "1981a8dfd3d074b6866d517295a4b0dda9bb7a1a49496c86a2bb6188ef9c4b38";
 const generated = [...forecast, ...tides.DATA_PATHS];
 const mirror = "data/dashboard_tides.json";
 const columns = "data/dashboard_tides_v2.json";

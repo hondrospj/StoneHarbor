@@ -205,3 +205,71 @@ await run('annual hover, legend pairs and narrow year picker use the same flood 
     assert.ok(check.every(Boolean),'labels must fit at '+width+' px');
   }
 });
+
+await run('an open tab rolls over in Eastern time without needing a new tide file', {
+  viewport:{width:390,height:900}, now:'2027-01-01T04:58:00Z', clock:true
+}, async page=>{
+  const picker=page.locator('#annualYearPicker');
+  await picker.selectOption('2025');
+  await page.locator('#annualViewSeg [data-val="minor"]').click();
+  await page.locator('#shorelyLegend-annualChart button').first().click();
+  assert.ok(await picker.isHidden());
+  await page.locator('#annualViewSeg [data-val="total"]').click();
+  assert.equal(await picker.inputValue(),'2025');
+  await page.locator('#annualPredictionToggle').click();
+  await page.waitForFunction(()=>annualPredictionLookup.has(2027) && !pendingRefreshes.size);
+  await page.evaluate(()=>{window.originalEvents=HIGH_TIDES_NAVD;});
+  await page.clock.fastForward(300001);
+  await page.waitForFunction(()=>!pendingRefreshes.size);
+  assert.equal(await page.locator('#fromDate').inputValue(),'2027-01-01');
+  assert.equal(await page.locator('#toDate').inputValue(),'2027-01-01');
+  assert.equal(await picker.inputValue(),'2025');
+  assert.deepEqual(await page.evaluate(()=>[
+    HIGH_TIDES_NAVD===window.originalEvents,annualPredictionLookup.has(2027),
+    annualPredictionLookup.has(2028),DOY_CONTROL_YEARS.at(-1)
+  ]),[true,false,true,2027]);
+  await page.locator('#annualPredictionToggle').click();
+  const read=()=>page.evaluate(()=>{
+    const c=annualChart,index=c.data.labels.length-1;
+    const active=c.data.datasets.map((_,datasetIndex)=>({index,datasetIndex}));
+    c.tooltip.setActiveElements(active,c.getDatasetMeta(0).data[index]);
+    const cell=document.querySelector('[data-doy-year="2027"]');
+    return [c.tooltip.title[0],c.tooltip.footer.join(' '),cell.title,cell.querySelector('.doyYearValue').textContent];
+  });
+  assert.deepEqual(await read(),['2027','No observations','No observations','—']);
+  // The first accepted tide is below the flood threshold. Now the zero is known.
+  await page.evaluate(()=>{
+    HIGH_TIDES_NAVD=[{...HIGH_TIDES_NAVD[0],localDate:'2027-01-01',y:2027,m:1,d:1,
+      t:'2027-01-01T05:00:00Z',ft:1,cycleId:'test-first-tide'},...HIGH_TIDES_NAVD];
+    HISTORY_COMPLETED_THROUGH='2027-01-01T05:02:00Z';
+    buildAnnualArrays();renderAnnual();refreshDOYFromHistory();
+  });
+  assert.deepEqual(await read(),['2027','Total floods: 0','0 floods','0']);
+});
+
+await run('only automatic date ranges follow Eastern midnight after resuming', {
+  viewport:{width:390,height:900},now:'2026-12-28T23:59:00Z',clock:true
+}, async page=>{
+  const range=()=>page.evaluate(()=>[fromDateEl.value,toDateEl.value]);
+  const resume=async iso=>{
+    await page.clock.setSystemTime(new Date(iso));
+    await page.evaluate(()=>resumeDashboard());
+    await page.waitForFunction(()=>!pendingRefreshes.size);
+  };
+  await resume('2026-12-29T00:02:00Z');
+  assert.deepEqual(await range(),['2026-01-01','2026-12-28']);
+  await resume('2026-12-29T05:02:00Z');
+  assert.deepEqual(await range(),['2026-01-01','2026-12-29']);
+  await page.locator('#fromDate').fill('2024-04-09');
+  await resume('2026-12-30T05:02:00Z');
+  assert.deepEqual(await range(),['2024-04-09','2026-12-29']);
+  await page.locator('#resetBtn').click();
+  await resume('2026-12-31T05:02:00Z');
+  assert.deepEqual(await range(),['','']);
+  await page.locator('#historyThisYear').click();
+  await resume('2027-01-01T05:02:00Z');
+  assert.deepEqual(await range(),['2027-01-01','2027-01-01']);
+  await page.locator('#historyAllDates').click();
+  await resume('2027-01-02T05:02:00Z');
+  assert.deepEqual(await range(),['','']);
+});

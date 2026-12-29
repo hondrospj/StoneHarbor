@@ -5698,12 +5698,19 @@ function syncAnnualYearPicker(chart, {mode}){
   if(!picker) return;
   const visible = chart.data.datasets.filter((_,i)=>chart.isDatasetVisible(i));
   const label = annualFloodLabel(visible);
+  // Temporarily hiding every stage must not discard a chosen year.
+  if(!visible.length){
+    picker.parentElement.hidden = true;
+    $("annualCountLabel").textContent = "";
+    delete picker.dataset.records;
+    return;
+  }
   const records = [];
   for(let index=chart.data.labels.length-1; index>=0; index--){
     const year = chart.data.labels[index];
     if(annualPredictionLookup.has(Number(year))) continue;
     const values = visible.map(ds=>ds.data[index]);
-    if(!values.length || !values.every(Number.isFinite)) continue;
+    if(!values.every(Number.isFinite)) continue;
     const total = values.reduce((a,b)=>a+b,0);
     records.push([year, year + " · " + total + (total === 1 ? " flood" : " floods")]);
   }
@@ -5797,7 +5804,9 @@ function ensureAnnual(){
               return annualTooltipLines(ctx.chart, text, true);
             },
             footer: items => {
-              const total = (items || []).reduce((sum,item)=>sum + (Number.isFinite(item.parsed?.y) ? item.parsed.y : 0),0);
+              // Chart.js can supply null bars before the first completed tide of a year.
+              if(items.some(item=>!Number.isFinite(item.parsed?.y))) return ["No observations"];
+              const total = items.reduce((sum,item)=>sum + item.parsed.y,0);
               return annualTooltipFooter(items,total);
             }
           }
@@ -7134,9 +7143,18 @@ async function fetchSeaLevelJson(){
           raw.monthly?.length !== monthly.length || normalized.daily.length)){
         throw new Error("Incomplete monthly snapshot");
       }
+      // A cache or a fallback mirror can briefly serve an older release.
+      // A newer revision may intentionally withdraw a month after quality review.
+      if(hit && hit.normalized.station === station && hit.normalized.datum === datum){
+        const current = Date.parse(hit.normalized.updated);
+        const incoming = Date.parse(normalized.updated);
+        const shorter = monthly.at(-1).month < hit.monthly.at(-1).month;
+        if(incoming < current || (!(incoming > current) && shorter) ||
+           (Number.isFinite(current) && !Number.isFinite(incoming))) return hit;
+      }
       const result = { url:u, normalized, monthly, etag };
       // Daily values are needed only while validating the monthly series.
-      if(etag) fetchSeaLevelJson.cached = {...result, normalized:{...normalized,daily:[]}};
+      fetchSeaLevelJson.cached = {...result, normalized:{...normalized,daily:[]}};
       return result;
     }catch(e){
       errs.push(`${u} (${e?.message || e})`);
@@ -7816,13 +7834,13 @@ function updateDOYRangeInputs(selectable){
 }
 
 function doyLastFiniteValue(series){
-  if(!Array.isArray(series)) return 0;
+  if(!Array.isArray(series)) return null;
   for(let i=series.length - 1; i>=0; i--){
     if(series[i] == null) continue;
     const value = Number(series[i]);
     if(Number.isFinite(value)) return value;
   }
-  return 0;
+  return null;
 }
 
 
@@ -7854,8 +7872,9 @@ function renderDOYYearTable(years, curYear, selected){
     const y = Number(year);
     const isCurrent = y === curYear;
     const visible = selectedSet.has(y);
-    const total = formatFloodStat(doyYearTotalForControl(y, curYear)) || "0";
-    const totalLabel = `${total} ${total === "1" ? "flood" : "floods"}`;
+    const count = doyYearTotalForControl(y, curYear);
+    const total = Number.isFinite(count) ? formatFloodStat(count) : "—";
+    const totalLabel = total === "—" ? "No observations" : `${total} ${total === "1" ? "flood" : "floods"}`;
     const color = isPast ? "rgba(251,191,36,.98)" : (isCurrent ? "rgba(239,68,68,1)" : doyYearColor(y, minYear, maxYear, .84));
     const actionLabel = isPast ? `Select ${y} forecast` : `${visible ? "Hide" : "Show"} ${y}`;
     return `
@@ -9367,7 +9386,7 @@ function doyYearTotalForControl(year, curYear){
   const y = Number(year);
   if(!Number.isFinite(y)) return 0;
   if(y === curYear){
-    return doyLastFiniteValue(buildYTDSeriesFromEvents(HIGH_TIDES_NAVD) || emptyCurrentYTDSeries());
+    return doyLastFiniteValue(buildYTDSeriesFromEvents(HIGH_TIDES_NAVD));
   }
   const row = DOY_CACHE?.seriesByYear?.find(item => Number(item?.y) === y);
   return doySeriesTotal(row?.cum);
@@ -9488,6 +9507,7 @@ function refreshLivePanels(){
 }
 
 function refreshHistoryPanels(){
+  syncHistoryCalendar();
   runDashboardRefresh(updateSeaLevelTrends);
   runDashboardRefresh(refreshDashboardHistory);
 }
@@ -9996,6 +10016,39 @@ async function boot(){
   refreshHistoryPanels();
 }
 
+let historyDay = historicDateKey({t:new Date()});
+let followHistoricYear = false;
+
+function applyHistoricDates(thisYear, today=historicDateKey({t:new Date()})){
+  followHistoricYear = thisYear;
+  fromDateEl.value = thisYear ? today.slice(0,4) + "-01-01" : "";
+  toDateEl.value = thisYear ? today : "";
+  applyFilter();
+}
+
+for(const input of [fromDateEl, toDateEl]){
+  for(const event of ["input","change"]){
+    input?.addEventListener(event, ()=>{ followHistoricYear = false; });
+  }
+}
+
+// The calendar can change while the archive still has the same ETag, or
+// while it is unavailable. Reuse the accepted data on refresh and resume.
+function syncHistoryCalendar(){
+  const today = historicDateKey({t:new Date()});
+  if(today === historyDay) return;
+  const before = historyDay;
+  historyDay = today;
+  if(followHistoricYear) applyHistoricDates(true,today);
+  if(HISTORY_LOAD_STATE !== "loaded") return;
+  if(before.slice(0,7) !== today.slice(0,7)) updateMonthAveragesFromHistory();
+  if(before.slice(0,4) !== today.slice(0,4)){
+    buildAnnualArrays();
+    renderAnnual();
+    refreshDOYFromHistory();
+  }
+}
+
 const applyBtn = $("applyBtn");
 
 if(applyBtn) applyBtn.addEventListener("click", applyFilter);
@@ -10005,6 +10058,7 @@ if(histLimitEl) histLimitEl.addEventListener("change", applyFilter);
 const resetBtn = $("resetBtn");
 
 if(resetBtn) resetBtn.addEventListener("click", ()=>{
+  followHistoricYear = false;
   minElevEl.value = String(THRESH[DISPLAY_DATUM].minorLow);
   maxElevEl.value = "";
   if(fromDateEl) fromDateEl.value = "";
@@ -10175,33 +10229,11 @@ setInterval(()=>{
     }
   }
 
-  function applyHistoricDates(thisYear){
-    const today = historicDateKey({t:new Date()});
-    document.getElementById("fromDate").value = thisYear ? today.slice(0,4) + "-01-01" : "";
-    document.getElementById("toDate").value = thisYear ? today : "";
-    applyFilter();
-  }
-
   function prefillMobileHistoricDates(){
     document.getElementById("historyThisYear")?.addEventListener("click",()=>applyHistoricDates(true));
     document.getElementById("historyAllDates")?.addEventListener("click",()=>applyHistoricDates(false));
-    if(!window.matchMedia("(max-width: 640px)").matches) return;
-    const from = document.getElementById("fromDate");
-    const to = document.getElementById("toDate");
-    if(!from || !to) return;
-    const today = historicDateKey({t:new Date()});
-    const yyyy = today.slice(0, 4);
-    let changed = false;
-    if(!from.value){
-      from.value = yyyy + "-01-01";
-      changed = true;
-    }
-    if(!to.value){
-      to.value = today;
-      changed = true;
-    }
-    if(changed && typeof applyFilter === "function"){
-      try{ applyFilter(); }catch(e){}
+    if(window.matchMedia("(max-width: 640px)").matches && fromDateEl && toDateEl && !fromDateEl.value && !toDateEl.value){
+      applyHistoricDates(true);
     }
   }
 
