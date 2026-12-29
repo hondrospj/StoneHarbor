@@ -118,7 +118,7 @@ await run('slow history installs both legends and the annual tooltip shows just 
     };
   });
   assert.deepEqual(result.title,['2026']);
-  assert.deepEqual(result.footer,[`Total: ${result.total} flooding high tides`]);
+  assert.deepEqual(result.footer,[`Total: ${result.total} floods`]);
   assert.deepEqual(result.body,[]);
   assert.doesNotMatch(result.note,/archive through/i);
   assert.equal(result.monthly,'');

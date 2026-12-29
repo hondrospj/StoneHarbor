@@ -100,12 +100,12 @@ test("annual tooltips display nonzero forecasts and totals as expected counts", 
   const items = index => chart.data.datasets.filter((_,i) => chart.isDatasetVisible(i)).map(dataset => ({
     chart, dataset, label:String(chart.data.labels[index]), parsed:{y:dataset.data[index]}
   }));
-  assert.equal(label(items(1)[2]), "Major: 0.17 expected flooding high tides (0 - 1 flooding high tides)");
-  assert.equal(footer(items(1))[0], "Total: 49.45 expected flooding high tides");
+  assert.equal(label(items(1)[2]), "Major: 0.17 expected floods (0 - 1 floods)");
+  assert.equal(footer(items(1))[0], "Total: 49.45 expected floods");
   assert.ok(items(0).every(item => label(item) === ""), "the observed year shows its total only");
-  assert.equal(footer(items(0))[0], "Total: 50 flooding high tides");
+  assert.equal(footer(items(0))[0], "Total: 50 floods");
   chart.data.datasets[1].hidden = true;
-  assert.equal(footer(items(1))[0], "Visible total: 45.61 expected flooding high tides");
+  assert.equal(footer(items(1))[0], "Visible total: 45.61 expected floods");
 });
 
 test("the legacy Pages entry redirects only Stone Harbor and preserves the query and fragment", () => {

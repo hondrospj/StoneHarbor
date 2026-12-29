@@ -136,7 +136,7 @@ await run('an inclusive exact 3.44 NAVD88 filter returns every actual matching t
 
 for(const [name,height,target]of [['Minor',6.1,'f48MinorHrs'],['Moderate',7.1,'f48ModerHrs'],['Major',8.1,'f48MajorHrs']]){
   const points=Array.from({length:97},(_,i)=>({t:new Date(Date.parse('2026-11-03T21:00:00Z')+i*3600000).toISOString(),source_twl_mean:height,twl:height}));
-  await run(`${name} threshold forecast keeps the same 72 flood hours in every datum`,{
+  await run(`${name} threshold forecast keeps the same 84 flood hours in every datum`,{
     responseForRequest:forecastFixture(points)
   },async({page:p})=>{
     await p.waitForFunction(()=>STATE.pred72Mllw?.length===97&&document.getElementById('f48MinorHrs').textContent!=='—');
@@ -144,7 +144,7 @@ for(const [name,height,target]of [['Minor',6.1,'f48MinorHrs'],['Moderate',7.1,'f
     for(const datum of ['MLLW','NAVD88','MSL','MHHW']){
       await p.locator('#datumSelect').selectOption(datum);
       const values=await p.evaluate(()=>Object.fromEntries(['f48MinorHrs','f48ModerHrs','f48MajorHrs'].map(id=>[id,document.getElementById(id).textContent])));
-      assert.equal(values[target],'72.0');for(const id of Object.keys(values))if(id!==target)assert.equal(values[id],'0.0');
+      assert.equal(values[target],'84.0');for(const id of Object.keys(values))if(id!==target)assert.equal(values[id],'0.0');
       assert.match(await p.locator('#f48List').textContent(),new RegExp(name));results.push({datum,...values});
     }
     return results;
@@ -285,7 +285,7 @@ await run('the time axis preserves two nearby readings and charts the flood befo
   assert.ok(result.forecastStart>=Date.parse('2026-11-03T21:15:00Z'));
   assert.ok(result.forecastStart<Date.parse('2026-11-03T22:00:00Z'));
   assert.ok(result.forecastHeight>7.1);
-  assert.equal(result.forecastEnd-result.forecastStart,72*3600000);
+  assert.equal(result.forecastEnd-result.forecastStart,84*3600000);
   assert.match(result.outlook,/Moderate/);
   const zoom = await p.evaluate(()=>{
     const {min,max,unit}=getChartZoomRange(tsChart);

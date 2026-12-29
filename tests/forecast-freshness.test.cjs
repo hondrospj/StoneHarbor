@@ -208,7 +208,7 @@ test("same-provider revisions and same-cycle V41 recovery update the displayed l
     const {state, providerLabel} = await forecastRefresh({provider:current, issue:laterIssue, level:5},
       {provider:arriving, issue:laterIssue, level:9});
     assert.equal(state.waterForecastProvider, arriving);
-    assert.equal(providerLabel.textContent, arriving === v41 ? "ShorelySafe" : arriving);
+    assert.equal(providerLabel.textContent, arriving === v41 ? "" : arriving);
     assert.equal(state.pred72Mllw[0].ft, 9);
   }
 });

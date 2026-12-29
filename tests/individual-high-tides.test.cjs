@@ -21,7 +21,7 @@ function appContext(json){
     GAUGE_TYPE:"USGS",USGS_SITE:"01411360",THRESH:{NAVD88:T},fetchWithTimeout:async()=>response(json),
     PEAKS_JSON_PATH_CANDIDATES:["primary.json","fallback.json"],
     applyFilter(){},updateMonthAveragesFromHistory(){},renderAnnual(){},renderDOYCumPanel(){},
-    ANNUAL_PREDICTIONS_ENABLED:false,ANNUAL_SCENARIO:"Baseline",FUTURE_FLOOD_PREDICTIONS:{},doyStageLabel:()=>"Flooding high tides"});
+    ANNUAL_PREDICTIONS_ENABLED:false,ANNUAL_SCENARIO:"Baseline",FUTURE_FLOOD_PREDICTIONS:{},doyStageLabel:()=>"Floods"});
   vm.runInContext(`let rankedHistorySource,rankedHistoricRows,HIGH_TIDES_NAVD=[],monthlyCoverage=[],stationAnnualCoverageYears=new Set(),annualCoverageByYear=new Map(),annualPredictionLookup=new Map(),annualSource=[],YEARS=[],annualMinor=[],annualModerate=[],annualMajor=[],DOY_CACHE=null,HISTORY_LOAD_STATE="loading";`,context);
   vm.runInContext(`let HISTORY_COMPLETED_THROUGH=null,HISTORY_REFRESH_IN_FLIGHT=null,HISTORY_ARCHIVE_ETAG=null,HISTORY_ARCHIVE_REVISION=null,HISTORY_ARCHIVE_GENERATED_AT=NaN,PEAKS_JSON_URL;`,context);
   for(const name of ["resolvePeaksJsonUrl","normalizePeaksJson","annualYearFromEvent","inferStationAnnualCoverageYears","annualNumber","countEventsFromListForYear","buildStationAnnualCountsMap","buildAnnualArrays","combinedHistoricRowsNavd","buildHistoricRowsNavd","calIndex365","doyCompleteHistoricalYear","buildDOYYearDailyCountsFromEvents","computeDOYStatsFromEvents","buildYTDSeriesFromEvents","emptyCurrentYTDSeries","computeMonthlyAveragesFromEvents","refreshDOYFromHistory","initJSONBackedHistory"]){
@@ -182,7 +182,7 @@ test("retrospective empirical fits use the canonical primary-only monthly exposu
   assert.match(extract("pastAnnualForecastInfo"),/IndividualHighTides\.fitEvents\(eventsNavd\)/);
   assert.match(extract("doyAnnualDrawCountBeforeYear"),/IndividualHighTides\.fitEvents\(eventsNavd\)/);
   assert.match(html,/pastAnnualForecastInfo\(year, HIGH_TIDES_NAVD\)/);
-  assert(html.includes("Average flooding high tides per month"));assert(!html.includes("Year visibility (USGS)"));
+  assert(html.includes("Average floods per month"));assert(!html.includes("Year visibility (USGS)"));
 });
 test("the total forecast mean and interval use explicit total fields without adding category endpoints",()=>{
   const context=vm.createContext({ANNUAL_SCENARIO:"Baseline",FUTURE_FLOOD_PREDICTIONS:{Baseline:[{year:2026,totalMean:17.7,totalP05:10,totalP95:25,minorMean:10.9,moderateMean:5.9,majorMean:0.9,minorMinus:100,moderateMinus:100,majorMinus:100,minorPlus:100,moderatePlus:100,majorPlus:100}]}});

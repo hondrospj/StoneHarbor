@@ -20,6 +20,9 @@ async function run(name,{cache=true,daily=false,monthly=true}={},test){
           calls.push({provider:'USGS',resolution:'daily'});
           return daily?{body:fixtures.dailyPayload(cached.daily)}:{status:503,body:{error:'Controlled daily service unavailable'}};
         }
+        if(u.hostname==='api.tidesandcurrents.noaa.gov'&&u.searchParams.get('product')==='high_low'){
+          return {body:{metadata:monthlyResponse.metadata,data:Array.from({length:14},(_,i)=>({t:'2026-10-'+String(i+1).padStart(2,'0')+' 04:10',v:'2'}))}};
+        }
         if(u.hostname==='api.tidesandcurrents.noaa.gov'&&u.searchParams.get('product')==='monthly_mean'){
           calls.push({provider:'NOAA',resolution:'monthly'});
           return monthly?{body:monthlyResponse}:{status:503,body:{error:'Controlled monthly service unavailable'}};
@@ -42,9 +45,9 @@ async function state(page){
 await run('a successful NOAA monthly fallback renders real means after cache and daily-service failure',
   {cache:false},async({page},calls)=>{
     const result=await state(page);
-    assert.equal(result.monthly.length,monthlyResponse.data.length);assert(result.chart);assert.equal(result.meta,'NOAA Lewes');
+    assert.equal(result.monthly.length,monthlyResponse.data.length);assert(result.chart);assert.equal(result.meta,'');
     assert.match(result.source,/NOAA.*monthly/i);
-    assert(result.monthly.every(row=>row.days===undefined||row.days===null));
+    assert(result.monthly.every(row=>row.days>=14));
     assert.equal(result.monthly.find(row=>row.month==='2013-11').ft,0);
     assert.equal(result.observed.filter(Number.isFinite).length,monthlyResponse.data.length);
     assert(result.observed.some(value=>value===null),'Missing calendar months must remain chart gaps');
@@ -55,19 +58,19 @@ await run('real retained daily values retain the daily coverage path and source'
   {cache:false,daily:true},async({page},calls)=>{
     const result=await state(page);assert(result.chart);assert.equal(result.meta,'');
     assert.equal(result.name,'Monthly sea level');
-    assert.equal(result.monthly.length,cached.monthly.length);assert.equal(result.source,'USGS daily values');
-    assert(result.monthly.every(row=>row.days>=20));assert.equal(calls.filter(call=>call.provider==='NOAA').length,0);
+    assert.equal(result.monthly.length,cached.monthly.length+2);assert.equal(result.source,'USGS daily values');
+    assert(result.monthly.every(row=>row.days>=14));assert.equal(calls.filter(call=>call.provider==='NOAA').length,0);
     return {source:result.source,monthlyPoints:result.monthly.length,dailyObservations:cached.daily.length};
   });
-await run('the monthly cache retains its official rate with the corrected zero point',
+await run('the monthly cache refits the local record with the corrected zero point',
   {},async({page},calls)=>{
-    const result=await state(page);assert(result.chart);assert.equal(result.meta,'Trend rate from NOAA Cape May (1965–2025).');
-    assert.equal(result.monthly.length,cached.monthly.length);assert.equal(result.source,'data/sealevel.json');
-    assert.equal(result.regression.slope,cached.regression.slopeFtPerYear);
-    assert.ok(Math.abs(result.regression.intercept-(cached.regression.interceptFt+0.14292))<1e-10);
+    const result=await state(page);assert(result.chart);assert.equal(result.meta,'');
+    assert.equal(result.monthly.length,cached.monthly.length+2);assert.equal(result.source,'data/sealevel.json');
+    assert.notEqual(result.regression.slope,cached.regression.slopeFtPerYear);
+    assert.equal(result.regression.monthlyPoints,result.monthly.length);
     assert.equal(result.name,'Monthly sea level');
     for(const {month,ft} of cached.monthly){
-      const adjusted=ft+0.14292-cached.regression.seasonalAdjustmentsFt[month.slice(5)];
+      const adjusted=ft+0.14292-result.regression.seasonalAdjustmentsFt[month.slice(5)];
       assert.ok(Math.abs(result.observed[result.labels.indexOf(month)]-adjusted)<1e-10);
     }
     await page.locator('#seaLevelProjectionToggle').click();
@@ -80,7 +83,7 @@ await run('the monthly cache retains its official rate with the corrected zero p
       return chart.options.plugins.tooltip.callbacks.label({dataset,parsed:{y:dataset.data[0]}});
     });
     assert.equal(tooltip,`Monthly sea level: ${result.observed[0].toFixed(2)} ft vs 2000 mean`);
-    assert.equal(calls.length,0);return {source:result.source,monthlyPoints:result.monthly.length,officialSlope:result.regression.slope};
+    assert.equal(calls.length,0);return {source:result.source,monthlyPoints:result.monthly.length,localSlope:result.regression.slope};
   });
 await run('failure of every sea-level source leaves an explicit unavailable result',
   {cache:false,daily:false,monthly:false},async({page},calls)=>{

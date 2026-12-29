@@ -228,7 +228,7 @@ async function run(browser,mobile) {
     const [town,station]=await page.evaluate(()=>[TOWN_DISPLAY_NAME,DEFAULT_GAUGE_ID]);
     assert.equal(await page.locator('.dashboardExport .chart-export-trigger').count(),7);
     assert.equal(await page.locator('.dashboardExport [data-export-format][aria-label]').count(),14);
-    assert.doesNotMatch(await page.locator('body').innerText(),/ShorelySafe\s+v(?:ersion\s*)?41|seasonally adjusted sea level/i);
+    assert.doesNotMatch(await page.locator('body').innerText(),/Shorely\s*Safe|seasonally adjusted sea level|144-hour run|flooding high tides|400 DPI/i);
     for(const id of [...charts,'historicTable','liveConditionsCard']) {
       const expected=charts.includes(id)?'Export chart':id==='historicTable'?'Export tides':'Export summary';
       assert.equal((await trigger(id).textContent()).trim(),expected);
@@ -240,6 +240,8 @@ async function run(browser,mobile) {
     }
     await click(waterButton);
     assert.equal(await waterButton.getAttribute('aria-expanded'),'true');
+    assert.equal(await button('tsChart','png').innerText(),'PNG');
+    assert.equal(await button('tsChart','csv').innerText(),'CSV');
     const layout=await page.evaluate(async()=>{
       await document.fonts.ready;
       await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
@@ -349,7 +351,7 @@ async function run(browser,mobile) {
       const bytes=fs.readFileSync(await file.path());
       await file.delete();
       if(fmt==='png') return assertPng(page,bytes,charts.includes(id));
-      assert.doesNotMatch(bytes.toString('utf8'),/ShorelySafe\s+v(?:ersion\s*)?41|seasonally adjusted sea level/i);
+      assert.doesNotMatch(bytes.toString('utf8'),/Shorely\s*Safe|seasonally adjusted sea level|144-hour run|flooding high tides|400 DPI/i);
       const rows=parseCsv(bytes);
       assert.ok(rows.slice(1).every(r=>r[0]===town && r[1].includes(station) && r[2]===now));
       return rows;
@@ -369,8 +371,8 @@ async function run(browser,mobile) {
     const horizon=await page.evaluate(()=>FORECAST_WINDOW_HOURS);
     assert.equal(periods.length,3);
     for(const period of periods){
-      if(horizon===null)assert.match(period,/144-hour run/);
-      else assert.equal(period,'Next '+horizon+' hours');
+      assert.equal(horizon,84);
+      assert.equal(period,'Next 84 hours');
     }
     for(const id of charts) {
       const csv=await save(id);

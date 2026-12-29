@@ -21,7 +21,7 @@ function constant(name){
 const THRESH=constant("THRESH"),OFFSET_FROM_MLLW=constant("OFFSET_FROM_MLLW");
 function harness(){
   const ctx=vm.createContext({Date,console,Math,Number,THRESH,OFFSET_FROM_MLLW,DISPLAY_DATUM:"NAVD88",
-    TS_STEP_MS:900000,TS_MAX_DELTA_FT:.75,HOUR_MS:3600000,TS_ANNUAL_FORECAST_ENABLED:false,
+    FORECAST_WINDOW_HOURS:constant("FORECAST_WINDOW_HOURS"),TS_STEP_MS:900000,TS_MAX_DELTA_FT:.75,HOUR_MS:3600000,TS_ANNUAL_FORECAST_ENABLED:false,
     IndividualHighTides:tides,HISTORY_LOAD_STATE:"loaded"});
   vm.runInContext(source("compareFeet",true),ctx);
   for(const name of ["mllwToDatum","datumToMllw","datumToDatum","toDisplayFtFromNavd","toDisplayFtFromMllw",
@@ -133,14 +133,15 @@ for(const datum of Object.keys(OFFSET_FROM_MLLW)){
   });
   test(`${datum}: actual exact-threshold historic records survive inclusive min and max filters`,()=>{
     const ctx=harness();ctx.DISPLAY_DATUM=datum;
-    const expected=cache.events.filter(e=>e.ft===THRESH.NAVD88.minorLow);
+    const shown=cache.events.filter(e=>tides.localDate(e)>="2000-01-01" && tides.localDate(e)<=tides.localDate({t:new Date()}));
+    const expected=shown.filter(e=>e.ft===THRESH.NAVD88.minorLow);
     assert(expected.length>0,"The retained archive must contain exact configured boundary records");
     const exact=filter(ctx,THRESH[datum].minorLow,THRESH[datum].minorLow);
     assert.equal(exact.length,expected.length);
-    assert.deepEqual(exact.map(e=>e.cycleId).sort(),expected.map(e=>e.cycleId).sort());
-    assert.equal(filter(ctx,THRESH[datum].minorLow).length,cache.events.filter(e=>e.ft>=THRESH.NAVD88.minorLow).length);
-    assert.equal(filter(ctx,"",THRESH[datum].minorLow).length,cache.events.filter(e=>e.ft<=THRESH.NAVD88.minorLow).length);
-    assert.equal(filter(ctx).length,cache.events.length);
+    assert.deepEqual(Array.from(exact,e=>e.cycleId).sort(),expected.map(e=>e.cycleId).sort());
+    assert.equal(filter(ctx,THRESH[datum].minorLow).length,shown.filter(e=>e.ft>=THRESH.NAVD88.minorLow).length);
+    assert.equal(filter(ctx,"",THRESH[datum].minorLow).length,shown.filter(e=>e.ft<=THRESH.NAVD88.minorLow).length);
+    assert.equal(filter(ctx).length,shown.length);
   });
   test(`${datum}: genuinely off-boundary levels are not rounded into flooding or an exact range`,()=>{
     const ctx=harness();ctx.DISPLAY_DATUM=datum;
@@ -151,7 +152,7 @@ for(const datum of Object.keys(OFFSET_FROM_MLLW)){
     }
     const point=(id,ft)=>({cycleId:id,ft,t:"2026-01-01T12:00:00Z",localDate:"2026-01-01",kind:"HighTide"});
     const events=[point("below",3.44-1e-10),point("at",3.44),point("above",3.44+1e-10),point("invalid",NaN)];
-    assert.deepEqual(filter(ctx,THRESH[datum].minorLow,THRESH[datum].minorLow,events).map(e=>e.cycleId),["at"]);
+    assert.deepEqual(Array.from(filter(ctx,THRESH[datum].minorLow,THRESH[datum].minorLow,events),e=>e.cycleId),["at"]);
   });
   test(`${datum}: physical plateau and crossing durations do not change with display datum`,()=>{
     const ctx=harness();ctx.DISPLAY_DATUM=datum;

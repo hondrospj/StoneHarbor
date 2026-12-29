@@ -48,11 +48,12 @@ await run('projection choices follow their labels when scenarios disappear and r
   await legend(p,'High').click();await p.locator('#seaLevelProjectionToggle').click();await p.locator('#seaLevelProjectionToggle').click();await p.waitForTimeout(100);assert.equal(visibility(await chart(p)).High,true);return{selected,restored,reEnabledScenarioSurvives:true};
 });
 let changedReads=0;const changed=structuredClone(cache);changed.monthly.at(-1).ft+=0.05;
+for(const r of changed.daily) if(r.date.startsWith(changed.monthly.at(-1).month)) r.ft+=0.05;
 await run('changed data from the same cache preserves chosen series visibility',{clock:true,responseForRequest:({url})=>isSea(url)&&++changedReads>1?{body:changed}:undefined},async h=>{
   await ready(h);await legend(h.page,'Monthly sea level').click();await h.page.evaluate(()=>setChartZoomRange(seaLevelChart,3,30));
   const before=await chart(h.page),after=await reload(h);
   assert.notEqual(before.id,after.id);assert.deepEqual(after.zoom,before.zoom);
-  assert.equal(visibility(after)['Monthly sea level'],false);assert.ok(Math.abs(after.series[0].last-before.series[0].last-0.05)<1e-8);return{before,after,cacheReads:changedReads};
+  assert.equal(visibility(after)['Monthly sea level'],false);assert.ok(Math.abs(after.series[0].last-before.series[0].last-0.05)<0.005);return{before,after,cacheReads:changedReads};
 });
 let recovering=false;
 await run('a failed refresh and recovery retain the current user choices',{clock:true,responseForRequest:({url})=>isSea(url)&&recovering?{status:503,body:{error:'Controlled unavailable cache'}}:undefined},async h=>{

@@ -7,7 +7,7 @@ const {constant, extract, inspectRepo, merge, read, verifyHtml} = require("../to
 
 const root = path.resolve(__dirname,"..");
 const pages = inspectRepo(root);
-const sharedHash = "23e2b2293e3d673c1c3f88a971848c20176f80ac82aa3ee2c8ac2601bb0d857b";
+const sharedHash = "f146b7f7aaa035b7b6a63062fa952e5ba96c0691f9bf42bebed5ad19395fca13";
 const assetHash = "d8d46fc0678277a3e557e94fa32d5aba2c3f551c7f301c2713fa1fadb0a96bc8";
 const archive = JSON.parse(read(path.join(root,"data/peaks_navd88.json")));
 const forecast = JSON.parse(read(path.join(root,"data/future_flood_counts.json")));
@@ -34,7 +34,7 @@ for(const {file,hash,assets,site,agency} of pages){
   test(name+" uses the reviewed dashboard and local dependencies",()=>{
     assert.equal(hash, sharedHash);
     assert.equal(assets, assetHash);
-    assert.equal(constant(config,"FORECAST_WINDOW_HOURS"),strict?null:72);
+    assert.equal(constant(config,"FORECAST_WINDOW_HOURS"),84);
     assert.equal(archive.site,site);
     assert.equal(archive.datum,"NAVD88");
     assert.deepEqual(archive.thresholdsNAVD88,thresholds.NAVD88);
