@@ -144,7 +144,7 @@ test("every charted month uses the fitted seasonal cycle once, preserving raw ob
   const h=harness({cacheBody:cached}),state=await h.update();
   const labels=h.ctx.monthRange(state.monthly[0].month,state.monthly.at(-1).month);
   const [series,trend]=h.ctx.buildSeaLevelDatasets(labels,state);
-  assert.equal(series.label,"Seasonally adjusted sea level");
+  assert.equal(series.label,"Monthly sea level");
   assert.equal(series.data.filter(Number.isFinite).length,cached.monthly.length);
   assert.ok(series.data.includes(null));
   for(const [i,row] of cached.monthly.entries()){

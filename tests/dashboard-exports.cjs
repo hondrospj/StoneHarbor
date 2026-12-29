@@ -78,26 +78,46 @@ function parseCsv(bytes) {
   return rows;
 }
 
-async function assertPng(page,bytes) {
+async function assertPng(page,bytes,chart) {
   assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
-  const result = await page.evaluate(async encoded=>{
+  // Expect one physical pixel density in pixels per metre, before image data.
+  const density=[];
+  let imageData=false;
+  for(let i=8;i<bytes.length;) {
+    const n=bytes.readUInt32BE(i);
+    const type=bytes.toString('ascii',i+4,i+8);
+    assert.ok(i+12+n<=bytes.length,'truncated PNG chunk');
+    if(type==='pHYs') {
+      assert.equal(imageData,false,'pHYs must precede the first IDAT');
+      assert.equal(n,9);
+      density.push([bytes.readUInt32BE(i+8),bytes.readUInt32BE(i+12),bytes[i+16]]);
+    }
+    if(type==='IDAT') imageData=true;
+    i+=12+n;
+  }
+  assert.deepEqual(density,[[15748,15748,1]],'PNG must encode 400 DPI on both axes');
+  const result = await page.evaluate(async ({encoded,chart})=>{
     const img = new Image();
     img.src='data:image/png;base64,'+encoded;
     await img.decode();
+    if(!chart) return {width:img.width,height:img.height};
     const canvas=document.createElement('canvas');
     canvas.width=img.width; canvas.height=img.height;
     const ctx=canvas.getContext('2d');
     ctx.drawImage(img,0,0);
-    const pixels=ctx.getImageData(40,172,1840,780).data;
+    const pixels=ctx.getImageData(80,344,3680,1560).data;
     let nonblank=0;
     for(let i=0;i<pixels.length;i+=44) {
       if(pixels[i+3]!==255) throw Error('transparent plot');
       if(pixels[i]>75 || pixels[i+1]>90 || pixels[i+2]>110) nonblank++;
     }
     return {width:img.width,height:img.height,nonblank};
-  },bytes.toString('base64'));
-  assert.equal(result.width,1920);
-  assert.ok(result.height>=1060 && result.nonblank>100,'missing chart pixels');
+  },{encoded:bytes.toString('base64'),chart});
+  assert.ok(result.width>0 && result.height>0,'empty image');
+  if(chart) {
+    assert.equal(result.width,3840);
+    assert.ok(result.height>=2120 && result.nonblank>100,'missing chart pixels');
+  }
 }
 
 async function run(browser,mobile) {
@@ -114,7 +134,7 @@ async function run(browser,mobile) {
     const forecastGate=new Promise(done=>{release=done;});
     await context.route('**/*',async route=>{
       if(/v41|gefs/i.test(new URL(route.request().url()).pathname)) await forecastGate;
-      if(new URL(route.request().url()).pathname.endsWith('/peaks_navd88.json')){
+      if(/\/(?:peaks_navd88|dashboard_tides)\.json$/.test(new URL(route.request().url()).pathname)){
         await historyGate;
         if(rejectHistory) return route.fulfill({status:503,body:'{}'});
       }
@@ -126,28 +146,30 @@ async function run(browser,mobile) {
     page.on('download',d=>files.push(d.suggestedFilename()));
     await page.clock.setFixedTime(new Date(now));
     await page.goto(origin,{waitUntil:'domcontentloaded'});
-    const waterButtons=page.locator('#dashboardExport-tsChart button');
-    const liveButton=page.locator('#dashboardExport-liveConditionsCard button');
+    const click=control=>mobile?control.tap():control.click();
+    const trigger=id=>page.locator('#dashboardExport-'+id+' .chart-export-trigger');
+    const button=(id,fmt)=>page.locator('#dashboardExport-'+id+' [data-export-format='+fmt+']');
+    const waterButton=trigger('tsChart');
+    const liveButton=trigger('liveConditionsCard');
     try{
       await page.waitForFunction(()=>window.Chart?.getChart('tsChart')?.data.datasets[0]?.data.some(Number.isFinite));
-      const disabled=()=>waterButtons.evaluateAll(buttons=>buttons.map(b=>b.disabled));
-      assert.deepEqual(await disabled(),[true,true],'A missing forecast cannot be exported while loading');
+      assert.equal(await waterButton.isDisabled(),true,'A missing forecast cannot be exported while loading');
       assert.ok(await liveButton.isDisabled());
       assert.match(await page.locator('#dashboardExport-tsChart [role=status]').innerText(),/Loading/);
       const toggle=page.locator('#tsAnnualForecastToggle');
       await toggle.click();
       assert.equal(await toggle.getAttribute('aria-pressed'),'false');
-      assert.deepEqual(await disabled(),[false,false],'Explicit observations-only view remains downloadable');
+      assert.equal(await waterButton.isDisabled(),false,'Explicit observations-only view remains downloadable');
       assert.ok(await liveButton.isDisabled(),'The live outlook still requires a forecast');
       await toggle.click();
       assert.equal(await toggle.getAttribute('aria-pressed'),'true');
-      assert.deepEqual(await disabled(),[true,true],'Restoring the pending forecast must restore the guard');
+      assert.equal(await waterButton.isDisabled(),true,'Restoring the pending forecast must restore the guard');
       assert.equal(files.length,0);
     }finally{release();}
     // Annual forecast controls can build an interim chart from fallback
     // years alone. No linked export may run until the archive settles.
     const archiveButtons=page.locator(['annualChart','monthAvgChart','doyCumChart','historicTable']
-      .map(id=>'#dashboardExport-'+id+' button').join(','));
+      .map(id=>'#dashboardExport-'+id+' .chart-export-trigger').join(','));
     const archiveDisabled=()=>archiveButtons.evaluateAll(buttons=>buttons.map(b=>b.disabled));
     const annualForecast=page.locator('#annualPredictionToggle');
     const annualModerate=page.locator('#annualViewSeg [data-val=moderate]');
@@ -159,19 +181,19 @@ async function run(browser,mobile) {
       await page.locator('#applyBtn').click();
       assert.equal(await page.evaluate(()=>!!window.dashboardExportRows),false);
       assert.equal(await annualModerate.getAttribute('aria-pressed'),'true');
-      assert.deepEqual(await archiveDisabled(),Array(7).fill(true));
+      assert.deepEqual(await archiveDisabled(),Array(4).fill(true));
       assert.match(await page.locator('#dashboardExport-annualChart [role=status]').innerText(),/Loading/);
       await page.locator('#histLimit').selectOption('10');
       await annualForecast.click();
-      assert.deepEqual(await archiveDisabled(),Array(7).fill(true));
+      assert.deepEqual(await archiveDisabled(),Array(4).fill(true));
       assert.equal(files.length,0);
     }finally{releaseHistory();}
-    await page.waitForFunction(()=>[...document.querySelectorAll('#dashboardExport-tsChart button,#dashboardExport-liveConditionsCard button')]
-      .every(button=>!button.disabled));
+    await page.waitForFunction(()=>['tsChart','liveConditionsCard'].every(id=>
+      document.querySelector('#dashboardExport-'+id+' .chart-export-trigger')?.disabled===false));
     await page.waitForFunction(ids=>window.dashboardExportRows?.length &&
       ids.every(id=>window.Chart?.getChart(id)?.data.datasets.some(ds=>ds.data.some(Number.isFinite))),charts);
-    await page.waitForFunction(()=>!document.querySelector('#dashboardExport-annualChart button').disabled);
-    assert.deepEqual(await archiveDisabled(),Array(7).fill(false));
+    await page.waitForFunction(()=>!document.querySelector('#dashboardExport-annualChart .chart-export-trigger').disabled);
+    assert.deepEqual(await archiveDisabled(),Array(4).fill(false));
     assert.deepEqual(await page.evaluate(()=>['annualChart','monthAvgChart'].map(id=>{
       const chart=Chart.getChart(id);
       return [0,1,2].map(i=>chart.isDatasetVisible(i));
@@ -204,7 +226,20 @@ async function run(browser,mobile) {
       assert.equal(await page.locator('script[src*="cdn.jsdelivr.net/npm/chart.js"]').count(),0);
     }
     const [town,station]=await page.evaluate(()=>[TOWN_DISPLAY_NAME,DEFAULT_GAUGE_ID]);
-    assert.equal(await page.locator('.dashboardExport button[aria-label]').count(),12);
+    assert.equal(await page.locator('.dashboardExport .chart-export-trigger').count(),7);
+    assert.equal(await page.locator('.dashboardExport [data-export-format][aria-label]').count(),14);
+    assert.doesNotMatch(await page.locator('body').innerText(),/ShorelySafe\s+v(?:ersion\s*)?41|seasonally adjusted sea level/i);
+    for(const id of [...charts,'historicTable','liveConditionsCard']) {
+      const expected=charts.includes(id)?'Export chart':id==='historicTable'?'Export tides':'Export summary';
+      assert.equal((await trigger(id).textContent()).trim(),expected);
+      assert.equal(await trigger(id).getAttribute('aria-expanded'),'false');
+      for(const fmt of ['csv','png']) {
+        assert.equal(await button(id,fmt).count(),1);
+        assert.ok(await button(id,fmt).isHidden());
+      }
+    }
+    await click(waterButton);
+    assert.equal(await waterButton.getAttribute('aria-expanded'),'true');
     const layout=await page.evaluate(async()=>{
       await document.fonts.ready;
       await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
@@ -216,7 +251,7 @@ async function run(browser,mobile) {
         water:'#tsChart',csv:'#dashboardExport-tsChart [data-export-format=csv]',
         png:'#dashboardExport-tsChart [data-export-format=png]',cumulative:'#doyCumChart',
         annual:'#annualChart',sea:'#seaLevelChart',monthly:'#monthAvgChart',
-        history:'.historicTableWrap',historyCsv:'#dashboardExport-historicTable button'
+        history:'.historicTableWrap',historyTrigger:'#dashboardExport-historicTable .chart-export-trigger'
       })) {
         const rect=document.querySelector(selector)?.getBoundingClientRect();
         if(rect?.width && rect.height) {
@@ -229,6 +264,9 @@ async function run(browser,mobile) {
     console.log('DASHBOARD_LAYOUT '+JSON.stringify({town,engine,mobile,...layout}));
     assert.ok(layout.boxes.heading && layout.boxes.water && layout.boxes.csv && layout.boxes.png);
     assert.ok(layout.pageWidth<=layout.width+1,'page overflow');
+    await button('tsChart','csv').press('Escape');
+    assert.equal(await waterButton.getAttribute('aria-expanded'),'false');
+    assert.ok(await button('tsChart','csv').isHidden() && await button('tsChart','png').isHidden());
     // Canvas label collisions do not change the document's scroll width.
     const dates=await page.evaluate(()=>{
       const chart=Chart.getChart('tsChart'), x=chart.options.scales.x;
@@ -284,21 +322,34 @@ async function run(browser,mobile) {
       await label.click();
       assert.equal(await visible(),true,'Legend did not restore the observed series');
     }
-    const click=control=>mobile?control.tap():control.click();
-    const button=(id,fmt)=>page.locator('#dashboardExport-'+id+' [data-export-format='+fmt+']');
-    async function save(id,fmt='csv') {
+    async function openExport(id,fmt) {
+      const control=trigger(id);
+      await control.scrollIntoViewIfNeeded();
+      const box=await control.boundingBox();
+      assert.ok(box && box.width>=44 && box.height>=44 && box.x>=0 && box.x+box.width<=viewport.width+1);
+      await click(control);
+      assert.equal(await control.getAttribute('aria-expanded'),'true');
       const target=button(id,fmt);
+      await target.waitFor();
+      assert.ok(await target.isEnabled());
+      return target;
+    }
+    async function save(id,fmt='csv') {
+      const target=await openExport(id,fmt);
       await target.scrollIntoViewIfNeeded();
       const rect=await target.boundingBox();
       assert.ok(rect && rect.width>=44 && rect.height>=44 && rect.x>=0 && rect.x+rect.width<=viewport.width+1);
       const [file]=await Promise.all([page.waitForEvent('download',{timeout:8000}), click(target)]);
       assert.equal(await file.failure(),null);
+      assert.equal(await trigger(id).getAttribute('aria-expanded'),'false');
+      assert.ok(await target.isHidden());
       const name=file.suggestedFilename();
       assert.ok(name.startsWith(town.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'));
       assert.ok(name.endsWith('Z.'+fmt) && !/[\\/:*?"<>|]/.test(name));
       const bytes=fs.readFileSync(await file.path());
       await file.delete();
-      if(fmt==='png') return assertPng(page,bytes);
+      if(fmt==='png') return assertPng(page,bytes,charts.includes(id));
+      assert.doesNotMatch(bytes.toString('utf8'),/ShorelySafe\s+v(?:ersion\s*)?41|seasonally adjusted sea level/i);
       const rows=parseCsv(bytes);
       assert.ok(rows.slice(1).every(r=>r[0]===town && r[1].includes(station) && r[2]===now));
       return rows;
@@ -310,6 +361,7 @@ async function run(browser,mobile) {
     }),charts);
     const before=await state();
     const summary=await save('liveConditionsCard');
+    await save('liveConditionsCard','png');
     assert.equal(summary[1][3],await page.textContent('#curLabel'));
     assert.equal(Number(summary[1][4]),Number(await page.textContent('#curFt')));
     assert.ok(summary[1][6],'missing observation time');
@@ -366,6 +418,7 @@ async function run(browser,mobile) {
     });
     await click(page.locator('#applyBtn'));
     const archived=await save('historicTable');
+    await save('historicTable','png');
     const matched=await page.evaluate(()=>dashboardExportRows.length);
     assert.ok(matched>10);
     assert.equal(archived.length,matched+1);
@@ -374,7 +427,7 @@ async function run(browser,mobile) {
     const prior=files.length;
     await page.locator('#minElev').fill('99');
     await click(page.locator('#applyBtn'));
-    await click(button('historicTable','csv'));
+    await click(await openExport('historicTable','csv'));
     await page.locator('#dashboardExport-historicTable [role=status][data-error]').waitFor();
     assert.equal(files.length,prior,'empty filter produced a download');
     // A settled failure must not leave usable fallback forecasts locked,
@@ -386,14 +439,14 @@ async function run(browser,mobile) {
       await page.waitForFunction(()=>window.Chart?.getChart('tsChart'));
       await annualForecast.click();
       await annualModerate.click();
-      assert.deepEqual(await archiveDisabled(),Array(7).fill(false));
+      assert.deepEqual(await archiveDisabled(),Array(4).fill(false));
       const fallback=await save('annualChart');
       assert.ok(fallback[0].some(h=>h.includes('Moderate')));
       assert.ok(fallback[0].every(h=>!/Minor|Major/.test(h)));
       assert.ok(fallback.some(row=>row.some(value=>/^Forecast ·/.test(value))));
       assert.equal(await page.evaluate(()=>dashboardHistoryReady()),false);
       const failures=files.length;
-      await click(button('historicTable','csv'));
+      await click(await openExport('historicTable','csv'));
       await page.locator('#dashboardExport-historicTable [role=status][data-error]').waitFor();
       assert.equal(files.length,failures,'Unavailable history must not export a fabricated record');
     }

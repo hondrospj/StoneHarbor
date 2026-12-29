@@ -213,7 +213,7 @@ test("main dashboard uses only V41 and clears expired forecasts even if other pr
   vm.runInContext(["let forecastExpiryTimer;", ...html.match(/^const STONE_HARBOR_V41_.*$/gm), ...functions.map(load)].join("\n"), context);
   const state = context.STATE;
   await context.updateForecastTimeseries();
-  assert.equal(label.textContent, "ShorelySafe V41");
+  assert.equal(label.textContent, "ShorelySafe");
   assert.equal(state.pred72Mllw.length, 144);
   assert.deepEqual(JSON.parse(JSON.stringify(state.pred72Mllw[0])), {
     t:"2026-12-23T07:00:00.000Z", ft:4.66, minFt:3.66, maxFt:5.66

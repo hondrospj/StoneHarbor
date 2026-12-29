@@ -2645,7 +2645,29 @@ a.brand *{
   overflow-wrap:anywhere;
 }
 .dashboardExport .dashboardExportStatus[data-error] {color:#fda4af}
-.dashboardExportActions {display:flex;gap:8px;flex-wrap:wrap}
+.dashboardExportActions {
+  position:absolute;
+  bottom:calc(100% + 6px);
+  right:0;
+  z-index:20;
+  display:grid;
+  gap:3px;
+  min-width:166px;
+  max-width:calc(100vw - 56px);
+  padding:5px;
+  background:#102039;
+  box-shadow:0 8px 24px rgba(0,0,0,.32);
+  border:1px solid rgba(103,232,249,.32);
+  border-radius:14px;
+}
+.dashboardExportActions[hidden] {display:none}
+.chart-export-menu {position:relative}
+.dashboardExport .dashboardExportActions button {justify-content:flex-start;background:transparent;border-color:transparent}
+.dashboardExport .dashboardExportActions small {color:#a5c9eb;font-size:12px;letter-spacing:0;font-weight:600;margin-left:auto}
+.dashboardExport .chart-export-trigger[aria-expanded=true] {border-color:#67e8f9}
+.dashboardExport .chart-export-trigger[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
+.dashboardExport .chart-export-trigger:disabled {opacity:.65;cursor:progress}
+.dashboardExport .dashboardExportStatus:empty {display:none}
 .dashboardExport button {
   min-height:44px;
   padding:8px 14px;
@@ -4372,7 +4394,7 @@ async function fetchStoneHarborV41() {
 function showDashboardForecastProvider(provider) {
   STATE.waterForecastProvider = provider;
   const label = document.getElementById("forecastProvider");
-  if (label) label.textContent = provider || "Forecast unavailable";
+  if (label) label.textContent = provider ? provider.replace(/\s+v(?:ersion\s*)?41\b/ig,"") : "Forecast unavailable";
 }
 /* end-station:forecast-source */
 
@@ -6764,7 +6786,7 @@ function buildSeaLevelDatasets(labels, state){
   ]));
   const lastObservedMonth = state.relative[state.relative.length - 1]?.month || "";
   const datasets = [{
-    label:offsets ? "Seasonally adjusted sea level" : "Monthly sea level",
+    label:"Monthly sea level",
     data:labels.map(m => observedByMonth.has(m) ? observedByMonth.get(m) : null),
     borderColor:"rgba(45,212,191,.95)",
     backgroundColor:"rgba(45,212,191,.95)",
@@ -8755,7 +8777,7 @@ function clearExpiredWaterForecast() {
   if (!Number.isFinite(issued) || Date.now() - issued <= 18 * STONE_HARBOR_V41_HOUR_MS) return;
   STATE.pred72Mllw = [];
   STATE.petssIssuedTime = null;
-  STATE.petssUnavailableReason = "Waiting for a current V41 forecast";
+  STATE.petssUnavailableReason = "Waiting for a current forecast";
   showDashboardForecastProvider(null);
   renderTimeseries();
 }
@@ -8785,7 +8807,7 @@ async function updateForecastTimeseries(){
   }else if(!retainedIsCurrent){
     STATE.pred72Mllw = [];
     STATE.petssIssuedTime = null;
-    STATE.petssUnavailableReason = "Waiting for a current V41 forecast";
+    STATE.petssUnavailableReason = "Waiting for a current forecast";
     showDashboardForecastProvider(null);
   }
   renderTimeseries();
@@ -9922,7 +9944,7 @@ setInterval(refreshDashboard, 5*60*1000);
     ["Observations", "Observations and forecast", "The solid line shows observations and the dashed line shows the forecast. Green shading spans the 10th to 90th percentiles when available."],
     ["Flooding throughout the year", "Flooding throughout the year", HISTORY_YEARLY_NOTE],
     ["Flooding over the years", "Flooding over the years", HISTORY_ANNUAL_NOTE],
-    ["Sea Level Trends", "Sea level trends", "Seasonal adjustment removes the usual rise and fall of sea level each year. Turn on Forecast to see projections."],
+    ["Sea Level Trends", "Sea level trends", "Monthly sea level and long-term trends. Turn on Forecast to see projections."],
     ["Average flooding high tides per month", "Average flooding high tides by month", "This shows which months usually have more coastal flooding in the historic record."],
     ["Historic flooding filter", "Historic flooding filter", "Choose a water-height and date range to look up past flood events."],
     ["NJ tide gauge map", "NJ tide gauge map", "This marks the tide gauge used for this dashboard, so the chart data has a place on the map."]
@@ -10095,7 +10117,7 @@ setInterval(refreshDashboard, 5*60*1000);
         byLabel.set(text, {...item, text, dataset});
       }
     }
-    const wanted = ["Seasonally adjusted sea level", "Monthly sea level", "Current Trend", "Historical trend", "Low", "Intermediate", "High"];
+    const wanted = ["Monthly sea level", "Current Trend", "Historical trend", "Low", "Intermediate", "High"];
     const ordered = wanted.map(label => byLabel.get(label)).filter(Boolean);
     for(const item of byLabel.values()){
       if(!wanted.includes(item.text)) ordered.push(item);
@@ -10560,7 +10582,7 @@ setInterval(refreshDashboard, 5*60*1000);
   }
 
   function provider() {
-    return {name:clean(STATE.waterForecastProvider),issued:iso(STATE.petssIssuedTime)};
+    return {name:clean(STATE.waterForecastProvider).replace(/\s+v(?:ersion\s*)?41\b/ig,""),issued:iso(STATE.petssIssuedTime)};
   }
   function liveData() {
     const unit = unitText();
@@ -10699,6 +10721,97 @@ setInterval(refreshDashboard, 5*60*1000);
     return {fields, rows:positions.map(i => readers.map(read => read(i)))};
   }
 
+  // Canvas encoders commonly use 96 dpi. Write one PNG physical-pixel-size
+  // chunk before IDAT and leave the browser's encoded image data intact.
+  async function printPNG(canvas) {
+    const blob = await new Promise((resolve,reject) => {
+      canvas.toBlob(b=>b?.size ? resolve(b) : reject(Error("PNG unavailable.")), "image/png");
+    });
+    const view = new DataView(await blob.arrayBuffer());
+    const physical = new Uint8Array(21);
+    const data = new DataView(physical.buffer);
+    data.setUint32(0,9);
+    data.setUint32(4,0x70485973); // pHYs
+    const ppm = Math.round(400 / 0.0254);
+    data.setUint32(8,ppm);
+    data.setUint32(12,ppm);
+    physical[16]=1; // metres
+    let crc=0xffffffff;
+    for(let i=4;i<17;i++){
+      crc^=physical[i];
+      for(let j=0;j<8;j++) crc=(crc>>>1)^((crc&1) ? 0xedb88320 : 0);
+    }
+    data.setUint32(17,~crc);
+    if(view.getUint32(0)!==0x89504e47 || view.getUint32(12)!==0x49484452) throw Error("Invalid PNG.");
+    const parts=[blob.slice(0,8)];
+    let inserted=false;
+    for(let start=8;start<view.byteLength;){
+      const end=start+12+view.getUint32(start);
+      const type=view.getUint32(start+4);
+      if(end>view.byteLength) throw Error("Incomplete PNG.");
+      if(type===0x49444154 && !inserted){ parts.push(physical); inserted=true; }
+      if(type!==0x70485973) parts.push(blob.slice(start,end));
+      start=end;
+    }
+    if(!inserted) throw Error("Missing image data.");
+    return new Blob(parts,{type:"image/png"});
+  }
+
+  // CSV contains all matching tides. Render the rows on screen for the PNG,
+  // fitting even 500 displayed rows into a bounded canvas on mobile devices.
+  async function reportImage(id,site,title) {
+    const history=id==="historicTable";
+    const headings=history ? [...byId("historicTable").querySelectorAll("thead th")].map(th=>clean(th.textContent))
+      : ["Metric","Reading","Time / period (ET)","Notes"];
+    let rows;
+    if(history){
+      historyData();
+      rows=[...byId("histBody").rows].map(row=>[...row.cells].map(cell=>clean(cell.textContent)));
+    }else{
+      rows=liveData().rows.map(([name,n,units,time,info])=>[name,finite(n) ? n+" "+units : "—",time,info]);
+    }
+    if(!rows.length) throw Error("No matching tides.");
+    const columns=history ? Math.ceil(rows.length/125) : 1;
+    const perColumn=Math.ceil(rows.length/columns);
+    const width=history ? (columns===1 ? 2400 : 3600) : 3200;
+    const colWidth=(width-112)/columns;
+    const rowH=Math.min(history ? 70 : 100,Math.floor(3900/perColumn));
+    const size=Math.min(rowH*.60,colWidth/(history ? 40 : 96));
+    const splits=history ? [0,.36,.51,.72,1] : [0,.23,.39,.70,1];
+    const canvas=document.createElement("canvas");
+    canvas.width=width;
+    canvas.height=320+perColumn*rowH;
+    const ctx=canvas.getContext("2d");
+    if(!ctx) throw Error("Image creation is unavailable.");
+    try {
+      const write=(str,x,y,px,color,available=width-120)=>{
+        ctx.fillStyle=color;
+        ctx.font="600 "+px+"px Inter, Arial, sans-serif";
+        ctx.fillText(str,x,y,available);
+      };
+      ctx.fillStyle="#0b1424";
+      ctx.fillRect(0,0,width,canvas.height);
+      write(site.name+"  /  "+title,56,80,53,"#f1f5ff");
+      write(site.gauge+"   ·   "+unitText(),56,142,34,"#a5c9eb");
+      for(let c=0;c<columns;c++){
+        const x=56+c*colWidth;
+        const cells=(values,y,color)=>values.forEach((v,i)=>{
+          const space=colWidth*(splits[i+1]-splits[i])-22;
+          write(v,x+colWidth*splits[i]+8,y,size,color,space);
+        });
+        cells(headings,216,"#67e8f9");
+        rows.slice(c*perColumn,(c+1)*perColumn).forEach((r,i)=>{
+          const y=236+i*rowH;
+          if(!(i%2)){ctx.fillStyle="#15253d";ctx.fillRect(x,y,colWidth-8,rowH);}
+          cells(r,y+rowH*.71,"#eaf0ff");
+        });
+      }
+      const shown=history ? rows.length+" of "+window.dashboardExportRows.length+" matches   ·   " : "";
+      write(shown+"Shorely Safe   ·   "+et.format(new Date(site.time)),56,canvas.height-28,27,"#a9b6d3");
+      return await printPNG(canvas);
+    } finally { canvas.width=canvas.height=0; }
+  }
+
   // Render a detached copy at the same resolution on phones and desktops.
   // The canvas ID lets the same local threshold and range plugins paint it.
   function drawPlot(view, ctx) {
@@ -10715,7 +10828,7 @@ setInterval(refreshDashboard, 5*60*1000);
       return value;
     };
     const options = copy(chart.config.options);
-    Object.assign(options,{animation:false,responsive:false,devicePixelRatio:2,events:[],maintainAspectRatio:false});
+    Object.assign(options,{animation:false,responsive:false,devicePixelRatio:4,events:[],maintainAspectRatio:false});
     options.plugins.legend = {display:false};
     options.plugins.tooltip = {enabled:false};
     const datasets = chart.data.datasets.map((ds,i)=>({...copy(ds),hidden:!chart.isDatasetVisible(i)}));
@@ -10756,8 +10869,10 @@ setInterval(refreshDashboard, 5*60*1000);
         dashed:!!ds.borderDash?.length,point:id==="tsChart" && ds.showLine===false});
       left += width;
     }
-    canvas.width=1920;
-    canvas.height=top+94;
+    // A 9.6-inch chart at 400 dpi. Draw text, strokes and data natively at print size.
+    canvas.width=3840;
+    canvas.height=(top+94)*2;
+    ctx.scale(2,2);
     try {
       ctx.fillStyle="#0b1424";
       ctx.fillRect(0,0,canvas.width,canvas.height);
@@ -10794,9 +10909,7 @@ setInterval(refreshDashboard, 5*60*1000);
         line(key.label,23,"#eaf0ff",key.left+55,key.top,1730);
       }
       line("Shorely Safe  ·  Exported "+et.format(new Date(site.time)),21,"#a9b6d3",52,top+58);
-      return await new Promise((resolve,reject) => {
-        canvas.toBlob(blob => blob?.size ? resolve(blob) : reject(Error("PNG unavailable. Please retry.")), "image/png");
-      });
+      return await printPNG(canvas);
     } finally {
       canvas.width=canvas.height=0;
     }
@@ -10855,12 +10968,56 @@ setInterval(refreshDashboard, 5*60*1000);
     actions.className="dashboardExportActions";
     status.className="dashboardExportStatus";
     status.setAttribute("role","status");
-    const initial = isChart ? "Export chart" : id==="historicTable" ? "Export all matches" : "Export summary";
-    status.textContent=initial;
-    bar.append(status,actions);
+    const initial = isChart ? "Export chart" : id==="historicTable" ? "Export tides" : "Export summary";
+    const menu=document.createElement("div"), trigger=document.createElement("button");
+    bar.classList.add("chart-export");
+    bar.dataset.chart=id;
+    menu.className="chart-export-menu";
+    trigger.className="chart-export-trigger";
+    trigger.type="button";
+    actions.id=bar.id+"-formats";
+    actions.hidden=true;
+    trigger.setAttribute("aria-expanded","false");
+    trigger.setAttribute("aria-controls",actions.id);
+    trigger.innerHTML='<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v10m-4-4 4 4 4-4M3 12v5h14v-5"/></svg>'+initial+'<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 5 5 5-5"/></svg>';
+    menu.append(trigger,actions);
+    bar.append(status,menu);
     let clear, busy=false;
+    function close(restore=false){
+      actions.hidden=true;
+      trigger.setAttribute("aria-expanded","false");
+      if(restore) trigger.focus({preventScroll:true});
+    }
+    trigger.addEventListener("click",()=>{
+      if(!actions.hidden) return close();
+      if(busy || sync()) return;
+      actions.hidden=false;
+      trigger.setAttribute("aria-expanded","true");
+    });
+    menu.addEventListener("keydown",event=>{
+      if(actions.hidden) return;
+      if(event.key==="Escape"){
+        event.preventDefault();
+        event.stopPropagation();
+        close(true);
+      }else if(event.key==="ArrowDown" || event.key==="ArrowUp"){
+        event.preventDefault();
+        const buttons=Array.from(actions.children);
+        const i=buttons.indexOf(document.activeElement);
+        buttons[i<0 ? (event.key==="ArrowUp" ? buttons.length-1 : 0) :
+          (i+(event.key==="ArrowUp"?-1:1)+buttons.length)%buttons.length].focus();
+      }
+    });
+    menu.addEventListener("focusout",event=>{
+      if(event.relatedTarget && !menu.contains(event.relatedTarget)) close();
+    });
+    document.addEventListener("click",event=>{
+      if(!actions.hidden && !menu.contains(event.target)) close();
+    },true);
     function sync(){
       const waiting=waitingForSources(id);
+      trigger.disabled=waiting;
+      if(waiting) close();
       for(const button of actions.children) button.disabled=waiting;
       if(waiting){
         clearTimeout(clear);
@@ -10868,24 +11025,31 @@ setInterval(refreshDashboard, 5*60*1000);
         status.textContent=archiveExports.has(id) ? "Loading tide history…" : "Loading water levels…";
         actions.setAttribute("aria-busy","true");
       } else if(!busy && actions.hasAttribute("aria-busy")){
-        status.textContent=initial;
+        status.textContent="";
         actions.removeAttribute("aria-busy");
       }
       return waiting;
     }
     if(id==="tsChart" || id==="liveConditionsCard" || archiveExports.has(id)) exportChecks.push(sync);
-    for(const format of isChart ? ["csv","png"] : ["csv"]){
+    for(const format of ["csv","png"]){
       const button=document.createElement("button");
       button.type="button";
-      button.dataset.exportFormat=format;
+      button.dataset.format=button.dataset.exportFormat=format;
       const label = format.toUpperCase();
-      const caption = id==="historicTable" ? "all matching tides" : title;
+      const caption = id==="historicTable" ? (format==="csv" ? "all matching tides" : "displayed tides") : title;
       button.setAttribute("aria-label","Download "+caption+" as "+label);
       button.title=button.getAttribute("aria-label");
       button.innerHTML='<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v10m-4-4 4 4 4-4M3 12v5h14v-5"/></svg>'+label;
+      if(format==="png" || id==="historicTable"){
+        const hint=document.createElement("small");
+        hint.textContent=format==="csv" ? "All matches" : "400 DPI";
+        button.append(hint);
+      }
       button.addEventListener("click",async ()=>{
         if(busy || sync()) return;
+        close(true);
         busy=true;
+        status.textContent="Preparing "+label+"…";
         clearTimeout(clear);
         status.removeAttribute("data-error");
         actions.setAttribute("aria-busy","true");
@@ -10899,7 +11063,7 @@ setInterval(refreshDashboard, 5*60*1000);
           const view = isChart ? visibleChart(id) : null;
           const filename = [site.name.toLowerCase().replace(/[^a-z0-9]+/g,"-"),slug,site.time.slice(0,19).replace(/[T:]/g,"-")+"Z"].join("-")+"."+format;
           if(format==="png"){
-            save(await chartImage(view,site,title),filename);
+            save(await (view ? chartImage(view,site,title) : reportImage(id,site,title)),filename);
           } else {
             const data = view ? chartData(view) : id==="historicTable" ? historyData() : liveData();
             save(csv(site,data.fields,data.rows),filename);
@@ -10912,7 +11076,7 @@ setInterval(refreshDashboard, 5*60*1000);
         } finally {
           busy=false;
           actions.removeAttribute("aria-busy");
-          if(!sync()) clear=setTimeout(()=>{status.textContent=initial;status.removeAttribute("data-error");},6000);
+          if(!sync()) clear=setTimeout(()=>{status.textContent="";status.removeAttribute("data-error");},6000);
         }
       });
       actions.append(button);

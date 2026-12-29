@@ -54,7 +54,7 @@ await run('a successful NOAA monthly fallback renders real means after cache and
 await run('real retained daily values retain the daily coverage path and source',
   {cache:false,daily:true},async({page},calls)=>{
     const result=await state(page);assert(result.chart);assert.equal(result.meta,'');
-    assert.equal(result.name,'Seasonally adjusted sea level');
+    assert.equal(result.name,'Monthly sea level');
     assert.equal(result.monthly.length,cached.monthly.length);assert.equal(result.source,'USGS daily values');
     assert(result.monthly.every(row=>row.days>=20));assert.equal(calls.filter(call=>call.provider==='NOAA').length,0);
     return {source:result.source,monthlyPoints:result.monthly.length,dailyObservations:cached.daily.length};
@@ -65,7 +65,7 @@ await run('the monthly cache retains its official rate with the corrected zero p
     assert.equal(result.monthly.length,cached.monthly.length);assert.equal(result.source,'data/sealevel.json');
     assert.equal(result.regression.slope,cached.regression.slopeFtPerYear);
     assert.ok(Math.abs(result.regression.intercept-(cached.regression.interceptFt+0.14292))<1e-10);
-    assert.equal(result.name,'Seasonally adjusted sea level');
+    assert.equal(result.name,'Monthly sea level');
     for(const {month,ft} of cached.monthly){
       const adjusted=ft+0.14292-cached.regression.seasonalAdjustmentsFt[month.slice(5)];
       assert.ok(Math.abs(result.observed[result.labels.indexOf(month)]-adjusted)<1e-10);
@@ -79,7 +79,7 @@ await run('the monthly cache retains its official rate with the corrected zero p
       const chart=Chart.getChart('seaLevelChart'),dataset=chart.data.datasets[0];
       return chart.options.plugins.tooltip.callbacks.label({dataset,parsed:{y:dataset.data[0]}});
     });
-    assert.equal(tooltip,`Seasonally adjusted sea level: ${result.observed[0].toFixed(2)} ft vs 2000 mean`);
+    assert.equal(tooltip,`Monthly sea level: ${result.observed[0].toFixed(2)} ft vs 2000 mean`);
     assert.equal(calls.length,0);return {source:result.source,monthlyPoints:result.monthly.length,officialSlope:result.regression.slope};
   });
 await run('failure of every sea-level source leaves an explicit unavailable result',
