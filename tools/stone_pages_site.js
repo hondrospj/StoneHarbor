@@ -14,7 +14,7 @@ const {validateTides} = require("./refresh_stone_pages");
 const repo = path.resolve(__dirname, "..");
 const origin = "https://hondrospj.github.io/StoneHarbor/";
 // Pin the complete reviewed Pages UI, excluding only the generated projection assignment.
-const reviewedUI = "b6b2c69fc2ab10218522742a30a3b6dca5188a1f2b09a9b22c148b082a0a1af2";
+const reviewedUI = "a193cca0da6d7deb5f8b9917a3805fd11e1ff3b3f19703489e5f9a1c2edc8d54";
 const generated = [...forecast, ...tides.DATA_PATHS];
 const mirror = "data/dashboard_tides.json";
 const directories = [
@@ -52,11 +52,19 @@ const tracked = name => name === "index.html" ? "pages/index.html" : name;
 // of repeating that work in every browser. Repeated attribution/quality fields
 // share a profile, and timestamps use offsets from the event's local date
 // interpreted at UTC midnight. No time-zone conversion or level rounding here.
-function packDashboardTides(cache) {
+function packDashboardTides(cache, {display = false} = {}) {
   const {events, ...metadata} = cache;
-  const normalized = history.normalizeCache(cache, {primaryAgency:"USGS"});
+  let normalized = history.normalizeCache(cache, {primaryAgency:"USGS"});
   if (events.length !== normalized.length || !events.length)
     throw new Error("Refusing to omit invalid or duplicate tide cycles from the dashboard.");
+  // The dashboard starts at 2000. Keep the source archive and all inputs to
+  // historical forecasts intact. If an earlier eligible observation ever enters
+  // the archive, retain the full series rather than shorten its training period.
+  if (display && !normalized.some(event => event.y < 2000 && event.modelEligible !== false)) {
+    normalized = normalized.filter(event => event.y >= 2000);
+    metadata.coverage = metadata.coverage.filter(row => row.year >= 2000);
+    metadata.monthlyCoverage = metadata.monthlyCoverage.filter(row => row.year >= 2000);
+  }
   const profiles = [], indices = new Map();
   const rows = normalized.map(event => {
     const {t, ft, localDate, y, m, d, crest, windowStart, windowEnd, cycleId, ...profile} = event;
@@ -91,7 +99,7 @@ async function validateSite(site, mode) {
   const {cache, ui} = validateTides(inputs);
   if (sha256(ui) !== reviewedUI)
     throw new Error("The reviewed Stone Harbor UI changed outside the embedded projections.");
-  const bytes = Buffer.from(JSON.stringify(packDashboardTides(cache)));
+  const bytes = Buffer.from(JSON.stringify(packDashboardTides(cache, {display:true})));
   const target = path.join(site, mirror);
   if (mode === "stage") await fs.writeFile(target, bytes, {flag:"wx"});
   if (mode === "save") await fs.writeFile(target, bytes);

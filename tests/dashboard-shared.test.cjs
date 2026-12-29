@@ -7,7 +7,7 @@ const {constant, extract, inspectRepo, merge, read, verifyHtml} = require("../to
 
 const root = path.resolve(__dirname,"..");
 const pages = inspectRepo(root);
-const sharedHash = "f146b7f7aaa035b7b6a63062fa952e5ba96c0691f9bf42bebed5ad19395fca13";
+const sharedHash = "a23cc91df60290957b2520657feae0135611211cb9b9948d4f4b513cb1487b43";
 const assetHash = "d8d46fc0678277a3e557e94fa32d5aba2c3f551c7f301c2713fa1fadb0a96bc8";
 const archive = JSON.parse(read(path.join(root,"data/peaks_navd88.json")));
 const forecast = JSON.parse(read(path.join(root,"data/future_flood_counts.json")));

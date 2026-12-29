@@ -34,6 +34,18 @@ await run('past forecast observations use independent chart visibility', {now:'2
   await page.locator('#doyForecastToggle').click();
   await page.locator('#doyBulkActions [data-doy-preset=none]').click();
   assert.equal((await observedSeries(page, 'current')).visible, false);
+  // A draw plugin must not paint a hidden year after Chart.js skips that dataset.
+  const hiddenDraws = await page.evaluate(() => {
+    const chart = Chart.getChart('doyCumChart');
+    const index = chart.data.datasets.findIndex(ds => ds._kind === 'current');
+    const controller = chart.getDatasetMeta(index).controller;
+    let calls = 0;
+    const draw = controller.draw;
+    controller.draw = () => { calls++; };
+    try { chart.draw(); } finally { controller.draw = draw; }
+    return calls;
+  });
+  assert.equal(hiddenDraws, 0);
   await page.locator('[data-doy-mode=past]').click();
   const shown = await observedSeries(page, 'current');
   assert.equal(shown.hasData, true);

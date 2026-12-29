@@ -18,7 +18,7 @@
   <link rel="preload" as="script" href="assets/chart.umd.js">
 <!-- end-station:metadata -->
   <style>#monthAvgMeta:empty, #doyMeta:empty, #seaLevelMeta:empty {display:none}</style>
-  <style id="dashboard-highlands-ui-20261019" data-ui-sha256="3222899c090bf740bdc51e8a25360e9d859afa992de25512a38423046756494f">
+  <style id="dashboard-highlands-ui-20261019" data-ui-sha256="4310f51445682e7f0ff75528ff2da7b541354126dea7e3296dd194e535befe82">
 
 :root{
   --bg:#0b1220;
@@ -74,7 +74,7 @@ option{
       box-shadow:var(--shadow);
     }
     .banner b{font-weight:950}
-    .banner .small{color:var(--muted);font-size:12.5px;margin-top:4px;line-height:1.25}
+    .banner .small{color:var(--muted);font-size:13.5px;margin-top:4px;line-height:1.25}
     .chartsUnavailable :is(.chartWrap,.chartWrapTall){display:none}
 
     .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
@@ -103,13 +103,13 @@ option{
  .kicker{
   color:var(--muted);
   font-weight:850;
-  font-size:16px;
+  font-size:17px;
   letter-spacing:.2px;
   text-transform:uppercase
 }
 
 .name{
-  font-size:32px;
+  font-size:34px;
   font-weight:950;
   letter-spacing:.2px;
   line-height:1.22;
@@ -122,7 +122,7 @@ option{
       border:1px solid var(--line);
       background:rgba(0,0,0,.16);
       box-shadow:var(--shadow);
-      font-weight:950;font-size:12.5px;white-space:nowrap;
+      font-weight:950;font-size:13.5px;white-space:nowrap;
     }
     .dot{width:9px;height:9px;border-radius:999px;background:var(--ok);box-shadow:0 0 0 4px rgba(45,212,191,.16)}
 
@@ -229,7 +229,7 @@ option{
   background:transparent;
   color:var(--muted);
   font-weight:950;
-  font-size:12px;
+  font-size:13px;
   letter-spacing:.12px;
   text-transform:uppercase;
   padding:10px 12px;
@@ -263,7 +263,7 @@ option{
 
 .datumLbl{
   font-weight:950;
-  font-size:12px;
+  font-size:13px;
   letter-spacing:.18px;
   text-transform:uppercase;
   color:var(--muted);
@@ -278,7 +278,7 @@ option{
   background:rgba(0,0,0,.22);
   color:var(--text);
   font-weight:950;
-  font-size:13px;
+  font-size:14px;
   min-width:120px;
   outline:none;
 }
@@ -330,14 +330,14 @@ option{
 
 .datumHelpTitle{
   font-weight:950;
-  font-size:12px;
+  font-size:13px;
   letter-spacing:.18px;
   text-transform:uppercase;
   color:var(--muted);
   margin-bottom:8px;
 }
 .datumHelpLine{
-  font-size:12.5px;
+  font-size:13.5px;
   line-height:1.3;
   color:rgba(234,240,255,.92);
   margin:6px 0;
@@ -373,7 +373,7 @@ option{
       gap:10px;
       margin-bottom:10px;
     }
-    .hrow h2{margin:0;font-size:12.5px;letter-spacing:.22px;text-transform:uppercase;color:var(--muted);font-weight:950}
+    .hrow h2{margin:0;font-size:13.5px;letter-spacing:.22px;text-transform:uppercase;color:var(--muted);font-weight:950}
 
 
     .liveGrid{
@@ -407,7 +407,7 @@ option{
     .panelTitle{
       color:var(--muted);
       font-weight:950;
-      font-size:11.5px;
+      font-size:12.5px;
       text-transform:uppercase;
       letter-spacing:.2px;
       text-align:center;
@@ -426,7 +426,7 @@ option{
 
     .curBox{
       flex:1 1 260px;
-      min-width:260px;
+      min-width:min(260px,100%);
       border:1px solid var(--line);
       background:rgba(0,0,0,.14);
       border-radius:14px;
@@ -440,7 +440,7 @@ option{
     .curLabel{
       color:var(--muted);
       font-weight:950;
-      font-size:11px;
+      font-size:12px;
       text-transform:uppercase;
       letter-spacing:.2px;
       text-align:center;
@@ -458,7 +458,7 @@ option{
       justify-content:center;
       gap:8px;
       font-weight:950;
-      font-size:28px;
+      font-size:29.5px;
       letter-spacing:.2px;
       white-space:nowrap;
     }
@@ -470,7 +470,7 @@ option{
     .curMeta{
       margin-top:8px;
       color:var(--muted);
-      font-size:12.5px;
+      font-size:13.5px;
       line-height:1.25;
       text-align:center;
       display:none;
@@ -481,7 +481,7 @@ option{
 
     .todayRange{
       flex:1 1 260px;
-      min-width:260px;
+      min-width:min(260px,100%);
       border:1px solid var(--line);
       background:rgba(0,0,0,.14);
       border-radius:14px;
@@ -493,13 +493,13 @@ option{
     }
     .rangeRow{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;margin-top:6px}
     .rangeCol{min-width:140px}
-    .rangeLab{color:var(--muted);font-weight:950;font-size:11px;letter-spacing:.18px;text-transform:uppercase;text-align:center}
-    .rangeVal{font-weight:950;font-size:34px;line-height:1;margin-top:6px;white-space:nowrap;text-align:center}
-    .unit{color:var(--muted);font-size:12px;font-weight:950}
+    .rangeLab{color:var(--muted);font-weight:950;font-size:12px;letter-spacing:.18px;text-transform:uppercase;text-align:center}
+    .rangeVal{font-weight:950;font-size:36px;line-height:1;margin-top:6px;white-space:nowrap;text-align:center}
+    .unit{color:var(--muted);font-size:13px;font-weight:950}
     .rangeMeta{
       margin-top:10px;
       color:var(--muted);
-      font-size:12px;
+      font-size:13px;
       line-height:1.25;
       text-align:center;
       display:none;
@@ -508,27 +508,27 @@ option{
     .rangeWhen{
   margin-top:6px;
   color:var(--muted);
-  font-size:12px;
+  font-size:13px;
   font-weight:850;
   letter-spacing:.15px;
 }
 
 
     @media(max-width:520px){
-      .rangeVal{font-size:32px}
-      .curVal{font-size:26px}
+      .rangeVal{font-size:34px}
+      .curVal{font-size:27.5px}
     }
 
 
     .outlookTop{
       display:grid;
-      grid-template-columns:repeat(3, minmax(0, 1fr));
+      grid-template-columns:1fr 1.23fr 1fr;
       gap:10px;
       align-items:stretch;
       justify-items:stretch;
       margin-bottom:10px;
     }
-    @media(max-width:520px){
+    @media(max-width:560px),(min-width:821px) and (max-width:1100px){
       .outlookTop{grid-template-columns:1fr;}
     }
 
@@ -536,19 +536,19 @@ option{
       display:flex;
       align-items:center;
       justify-content:center;
-      gap:10px;
-      padding:12px 12px;
+      gap:clamp(4px,.45vw,8px);
+      padding:12px 6px;
       border-radius:14px;
       border:1px solid var(--line);
       background:rgba(255,255,255,.05);
       font-weight:950;
-      font-size:12.5px;
+      font-size:13.5px;
       white-space:nowrap;
       text-align:center;
       min-height:52px;
       width:100%;
     }
-    .miniChip{width:12px;height:12px;border-radius:99px;display:inline-block}
+    .miniChip{flex:none;width:12px;height:12px;border-radius:99px;display:inline-block}
     .miniStat b{font-weight:950}
 
     .events{
@@ -575,19 +575,19 @@ option{
     }
     .eventWhen{
       font-weight:950;
-      font-size:13px;
+      font-size:14px;
       letter-spacing:.1px;
       overflow-wrap:anywhere;
     }
     .eventSub{
       color:var(--muted);
-      font-size:12px;
+      font-size:13px;
       line-height:1.2;
       overflow-wrap:anywhere;
     }
     .eventBadge{
       font-weight:950;
-      font-size:12px;
+      font-size:13px;
       padding:8px 10px;
       border-radius:999px;
       border:1px solid var(--line);
@@ -615,7 +615,7 @@ option{
       gap:10px;
       margin-top:10px;
     }
-    @media(max-width:520px){
+    @media(max-width:690px){
       .stages{grid-template-columns:1fr;}
     }
 
@@ -635,7 +635,7 @@ option{
     }
     .stageName{
       font-weight:950;
-      font-size:20px;
+      font-size:21px;
       letter-spacing:.2px;
       width:100%;
       overflow:hidden;
@@ -645,7 +645,7 @@ option{
     }
     .badge{
       font-weight:950;
-      font-size:18px;
+      font-size:19px;
       padding:10px 14px;
       border-radius:999px;
       border:1px solid var(--line);
@@ -664,7 +664,7 @@ table{
 th,td{
   padding:8px 6px;
   border-bottom:1px solid var(--line);
-  font-size:13px;
+  font-size:14px;
   text-align:center;
 }
 
@@ -682,11 +682,11 @@ tr:last-child td{border-bottom:none}
 thead th{
   text-transform:uppercase;
   letter-spacing:.2px;
-  font-size:11px;
+  font-size:12px;
   font-weight:950;
 }
 
-    .tag{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-weight:950;font-size:12px;white-space:nowrap}
+    .tag{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-weight:950;font-size:13px;white-space:nowrap}
     .chip{width:9px;height:9px;border-radius:99px;display:inline-block}
 
 
@@ -727,7 +727,7 @@ thead th{
       background:#050b16;
       color:var(--text);
       font-weight:950;
-      font-size:12px;
+      font-size:13px;
       cursor:pointer;
       box-shadow:var(--shadow);
     }
@@ -735,7 +735,7 @@ thead th{
     @media(max-width:520px){
       .chartWrapTall{height:360px}
       .chartWrap{height:300px}
-      .zoomReset{top:6px;right:6px;font-size:11px}
+      .zoomReset{top:6px;right:6px;font-size:12px}
     }
     .doyShell{
       display:grid;
@@ -769,14 +769,14 @@ thead th{
     .doyKeyTitle{
       color:var(--text);
       font-weight:950;
-      font-size:12px;
+      font-size:13px;
       letter-spacing:.18px;
       text-transform:uppercase;
       line-height:1.1;
     }
     .doyKeySub{
       color:var(--muted);
-      font-size:11px;
+      font-size:12px;
       font-weight:850;
       line-height:1.2;
       margin-top:3px;
@@ -788,7 +788,7 @@ thead th{
       color:rgba(234,240,255,.92);
       border-radius:999px;
       padding:6px 8px;
-      font-size:9px;
+      font-size:9.75px;
       font-weight:950;
       line-height:1;
       white-space:nowrap;
@@ -799,7 +799,7 @@ thead th{
       align-items:center;
       gap:8px;
       color:var(--muted);
-      font-size:10.5px;
+      font-size:11.25px;
       font-weight:950;
       text-transform:uppercase;
       letter-spacing:.18px;
@@ -826,7 +826,7 @@ thead th{
       border:1px solid var(--line);
       background:rgba(255,255,255,.055);
       color:var(--text);
-      font-size:9px;
+      font-size:9.75px;
       font-weight:950;
       cursor:pointer;
       white-space:nowrap;
@@ -850,7 +850,7 @@ thead th{
     .doyPicker.isOpen{display:block}
     .doyPickerHint{
       color:var(--muted);
-      font-size:11px;
+      font-size:12px;
       font-weight:850;
       line-height:1.2;
       margin:0 0 8px;
@@ -875,7 +875,7 @@ thead th{
       border-radius:999px;
       background:rgba(255,255,255,.035);
       color:var(--text);
-      font-size:9px;
+      font-size:9.75px;
       font-weight:950;
       line-height:1;
       cursor:pointer;
@@ -918,7 +918,7 @@ thead th{
       border-radius:999px;
       background:transparent;
       color:var(--muted);
-      font-size:11px;
+      font-size:12px;
       font-weight:950;
       cursor:pointer;
       white-space:nowrap;
@@ -950,7 +950,7 @@ thead th{
       flex-direction:column;
       gap:5px;
       color:var(--muted);
-      font-size:10.5px;
+      font-size:11.25px;
       font-weight:950;
       text-transform:uppercase;
       letter-spacing:.16px;
@@ -965,14 +965,14 @@ thead th{
       border:1px solid rgba(255,255,255,.12);
       background:rgba(0,0,0,.18);
       color:var(--text);
-      font-size:10px;
+      font-size:10.75px;
       font-weight:950;
       padding:7px 9px;
     }
     .doyRangeNote{
       min-height:14px;
       color:var(--muted);
-      font-size:11px;
+      font-size:12px;
       font-weight:850;
       line-height:1.2;
     }
@@ -991,10 +991,10 @@ thead th{
     @media(max-width:520px){
       .doyPresetGrid{grid-template-columns:1fr 1fr}
       .doyYearList{grid-template-columns:repeat(3, minmax(0, 1fr))}
-      .doyYearChoice{font-size:11px}
-      .miniKeyBtn{font-size:10.5px;padding:8px 7px}
+      .doyYearChoice{font-size:12px}
+      .miniKeyBtn{font-size:11.25px;padding:8px 7px}
     }
-    .foot{margin-top:10px;color:var(--muted);font-size:12.5px;line-height:1.25;text-align:center}
+    .foot{margin-top:10px;color:var(--muted);font-size:13.5px;line-height:1.25;text-align:center}
 
     .filterRow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
     .annualControls{
@@ -1026,7 +1026,7 @@ thead th{
       background:rgba(255,255,255,.05);
       color:var(--text);
       font-weight:950;
-      font-size:12px;
+      font-size:13px;
       white-space:normal;
       text-align:center;
       line-height:1.12;
@@ -1052,7 +1052,7 @@ thead th{
       justify-content:center;
       flex:0 0 auto;
       color:rgba(248,113,113,.98);
-      font-size:10px;
+      font-size:10.75px;
       font-weight:950;
       line-height:1;
     }
@@ -1080,7 +1080,7 @@ thead th{
       display:inline-flex;
       align-items:center;
       justify-content:center;
-      font-size:9px;
+      font-size:9.75px;
       font-weight:950;
       line-height:1;
       text-transform:none;
@@ -1140,7 +1140,7 @@ thead th{
       border-radius:999px;
       background:rgba(255,255,255,.055);
       color:rgba(234,240,255,.86);
-      font-size:9px;
+      font-size:9.75px;
       font-weight:950;
       line-height:1;
       white-space:nowrap;
@@ -1283,7 +1283,7 @@ thead th{
       border:1px solid var(--line);
       background:rgba(255,255,255,.045);
       color:var(--text);
-      font-size:11.5px;
+      font-size:12.5px;
       font-weight:950;
       white-space:nowrap;
     }
@@ -1305,7 +1305,7 @@ thead th{
       padding:8px 12px;
       text-align:center;
       color:rgba(234,240,255,.82);
-      font-size:12px;
+      font-size:13px;
       font-weight:850;
       line-height:1.25;
     }
@@ -1329,7 +1329,7 @@ thead th{
         width:calc(100vw - 20px);
         max-width:calc(100vw - 20px);
         margin:10px auto 20px;
-        font-size:11.5px;
+        font-size:12.5px;
         white-space:normal;
       }
     }
@@ -1352,7 +1352,7 @@ thead th{
     @media(max-width:520px){
       .annualControls{align-items:stretch}
       .annualControls .btn{width:100%}
-      .scenarioChoice{flex:1 1 calc(50% - 8px);font-size:11.5px;padding:8px 7px}
+      .scenarioChoice{flex:1 1 calc(50% - 8px);font-size:12.5px;padding:8px 7px}
     }
     .input,.btn,select{
       background:rgba(0,0,0,.18);
@@ -1361,13 +1361,13 @@ thead th{
       border-radius:12px;
       padding:10px 10px;
       font-weight:950;
-      font-size:10px;
+      font-size:10.75px;
       outline:none
     }
     .input{min-width:240px}
     .btn{cursor:pointer}
     .btn:hover{filter:brightness(1.06)}
-    .hint{color:var(--muted);font-size:12.5px;line-height:1.25}
+    .hint{color:var(--muted);font-size:13.5px;line-height:1.25}
 
     .btn:focus,.input:focus,select:focus{
       border-color:rgba(45,212,191,.35);
@@ -1412,14 +1412,14 @@ thead th{
     }
     .predictionToggleLabel{
       color:var(--text);
-      font-size:11.5px;
+      font-size:12.5px;
       font-weight:950;
       text-transform:uppercase;
       letter-spacing:.16px;
     }
     .predictionToggleState{
       color:var(--muted);
-      font-size:11px;
+      font-size:12px;
       font-weight:900;
     }
     .predictionToggle.isOn{
@@ -1461,7 +1461,7 @@ thead th{
     }
     .accTitle{
       margin:0;
-      font-size:12.5px;
+      font-size:13.5px;
       letter-spacing:.22px;
       text-transform:uppercase;
       color:var(--muted);
@@ -1625,10 +1625,10 @@ a.brand *{
     flex:1 1 100%;
     justify-content:center;
     padding:9px 12px !important;
-    font-size:10px;
+    font-size:10.75px;
   }
   .doyVisibleBadge{
-    font-size:10.5px;
+    font-size:11.25px;
   }
 }
 
@@ -1690,11 +1690,11 @@ a.brand *{
       padding-top:1px;
     }
     .kicker{
-      font-size:clamp(11px, 1.3vw, 14px);
+      font-size:clamp(12px, 1.378vw, 15px);
       line-height:1.05;
     }
     .name{
-      font-size:clamp(23px, 3vw, 31px);
+      font-size:clamp(24.5px, 3.18vw, 33px);
       line-height:1.22;
       padding-bottom:4px;
     }
@@ -1748,7 +1748,7 @@ a.brand *{
       border-radius:999px;
       background:rgba(15,23,42,.94);
       color:rgba(234,240,255,.96);
-      font-size:15px;
+      font-size:16px;
       font-weight:950;
       line-height:1;
       cursor:pointer;
@@ -1783,14 +1783,14 @@ a.brand *{
     }
     .shorelyHelpTitle{
       margin:0 28px 6px 0;
-      font-size:14px;
+      font-size:15px;
       font-weight:950;
       line-height:1.15;
     }
     .shorelyHelpBody{
       margin:0;
       color:rgba(219,229,255,.86);
-      font-size:13px;
+      font-size:14px;
       font-weight:750;
       line-height:1.35;
     }
@@ -1818,12 +1818,12 @@ a.brand *{
       box-shadow:none;
     }
     .doyKeyTitle{
-      font-size:11px;
+      font-size:12px;
     }
     .doyVisibleBadge{
       min-height:26px;
       padding:5px 8px;
-      font-size:11px;
+      font-size:12px;
     }
     .doyPresetGrid{
       grid-template-columns:repeat(2, minmax(0, 1fr));
@@ -1833,7 +1833,7 @@ a.brand *{
       min-height:34px;
       padding:8px 7px;
       border-radius:10px;
-      font-size:11.5px;
+      font-size:12.5px;
     }
     .doyYearList{
       grid-template-columns:repeat(auto-fill, minmax(54px, 1fr));
@@ -1861,10 +1861,10 @@ a.brand *{
         max-width:118px;
       }
       .name{
-        font-size:clamp(21px, 6.4vw, 27px);
+        font-size:clamp(22px, 6.784vw, 28.5px);
       }
       .kicker{
-        font-size:11px;
+        font-size:12px;
       }
       .shorely-help-floating > .hrow,
       .shorely-help-floating > .accHeader,
@@ -1918,7 +1918,7 @@ a.brand *{
       #historicTable{
         min-width:0 !important;
         table-layout:fixed !important;
-        font-size:11px !important;
+        font-size:12px !important;
       }
       #historicTable th,
       #historicTable td{
@@ -1943,7 +1943,7 @@ a.brand *{
       gap:8px 14px;
       margin:10px 0 2px;
       color:rgba(234,240,255,.88);
-      font-size:13px;
+      font-size:14px;
       font-weight:950;
       line-height:1.1;
     }
@@ -1979,7 +1979,7 @@ a.brand *{
       color:rgba(34,197,94,.98);
       display:inline-grid;
       place-items:center;
-      font-size:14px;
+      font-size:15px;
       font-weight:950;
       line-height:1;
       box-shadow:0 0 0 2px rgba(34,197,94,.07);
@@ -2041,7 +2041,7 @@ a.brand *{
       gap:8px;
       padding:8px 10px;
       color:var(--muted);
-      font-size:10.5px;
+      font-size:11.25px;
       font-weight:950;
       text-transform:uppercase;
       letter-spacing:.16px;
@@ -2049,7 +2049,7 @@ a.brand *{
     }
     .doyYearTable{
       display:grid;
-      grid-template-columns:repeat(auto-fill, minmax(92px, 1fr));
+      grid-template-columns:repeat(auto-fill, minmax(105px, 1fr));
       gap:6px;
       max-height:184px;
       overflow:auto;
@@ -2095,7 +2095,7 @@ a.brand *{
       color:rgba(34,197,94,.98);
       display:inline-grid;
       place-items:center;
-      font-size:12px;
+      font-size:13px;
       font-weight:950;
       line-height:1;
     }
@@ -2112,7 +2112,7 @@ a.brand *{
       align-items:center;
       gap:6px;
       min-width:0;
-      font-size:12px;
+      font-size:13px;
       font-weight:950;
       line-height:1.05;
     }
@@ -2126,7 +2126,7 @@ a.brand *{
     .doyYearValue{
       grid-area:value;
       color:var(--muted);
-      font-size:11px;
+      font-size:12px;
       font-weight:900;
       line-height:1.1;
       white-space:nowrap;
@@ -2135,7 +2135,7 @@ a.brand *{
     .doyYearCell.isOff .doyYearValue{opacity:.55}
     @media(max-width:640px){
       .doyYearTable{
-        grid-template-columns:repeat(auto-fill, minmax(78px, 1fr));
+        grid-template-columns:repeat(auto-fill, minmax(102px, 1fr));
         max-height:210px;
       }
       .doyYearCell{
@@ -2147,15 +2147,15 @@ a.brand *{
     /* Slight pane text lift, kept compact for mobile and dense chart panels. */
     .card,
     details.acc{
-      font-size:14px;
+      font-size:15px;
     }
     .hrow h2,
     .accTitle{
-      font-size:13.5px;
+      font-size:14.5px;
       line-height:1.25;
     }
     .panelTitle{
-      font-size:12.5px;
+      font-size:13.5px;
       line-height:1.25;
     }
     .hint,
@@ -2164,7 +2164,7 @@ a.brand *{
     .rangeMeta,
     .rangeWhen,
     .eventSub{
-      font-size:13px;
+      font-size:14px;
     }
     .tag,
     .miniStat,
@@ -2172,23 +2172,23 @@ a.brand *{
     .eventBadge,
     th,
     td{
-      font-size:13.5px;
+      font-size:14.5px;
     }
     .segBtn{
-      font-size:12.5px;
+      font-size:13.5px;
     }
     .predictionToggleLabel{
-      font-size:12px;
+      font-size:13px;
     }
     .predictionToggleState{
-      font-size:11.5px;
+      font-size:12.5px;
     }
 
     @media(max-width:640px){
       .shorelyChartLegend{
         justify-content:center;
         gap:7px 9px;
-        font-size:12px;
+        font-size:13px;
         margin:8px 0 2px;
       }
       .shorelyLegendItem{
@@ -2200,7 +2200,7 @@ a.brand *{
         width:20px;
         height:20px;
         flex-basis:20px;
-        font-size:15px;
+        font-size:16px;
       }
       .shorelyLegendSwatch.isLine{width:26px}
       .historicControls{
@@ -2246,28 +2246,28 @@ a.brand *{
 
     .annualYearPicker{display:none}
     @media (max-width:640px), (pointer:coarse){
-      .annualYearPicker:not([hidden]){display:block;min-height:44px;max-width:100%;margin:8px auto;font-size:16px}
+      .annualYearPicker:not([hidden]){display:block;min-height:44px;max-width:100%;margin:8px auto;font-size:17px}
     }
 </style>
   <style id="dashboard-2-tutorial-style">
-  .top .name{font-size:clamp(21px,2.35vw,28px);white-space:normal;overflow:visible;text-overflow:clip;line-height:1.03}
+  .top .name{font-size:clamp(22px,2.491vw,29.5px);white-space:normal;overflow:visible;text-overflow:clip;line-height:1.03}
   .dashboardTutorialLaunchRow{display:flex;justify-content:flex-end;margin:7px 0 12px}
   .dashboardTutorialBtn{min-height:42px;padding:0 18px;border-radius:999px;border:1px solid rgba(103,232,249,.52);background:linear-gradient(135deg,rgba(37,99,235,.78),rgba(8,145,178,.68));color:#fff;font-weight:900;cursor:pointer;box-shadow:0 10px 24px rgba(2,8,23,.24)}
   .dashboardTutorialBtn:focus-visible,.dashboardTutorialCard button:focus-visible{outline:3px solid #f8fafc;outline-offset:3px}
   .dashboardTutorial{position:fixed;inset:0;z-index:30000;pointer-events:none}.dashboardTutorial[hidden]{display:none!important}
   .dashboardTutorialSpotlight{position:fixed;left:0;top:0;width:1px;height:1px;border:3px solid #67e8f9;border-radius:20px;box-shadow:0 0 0 9999px rgba(2,6,23,.78),0 0 0 7px rgba(103,232,249,.16);transition:left .22s ease,top .22s ease,width .22s ease,height .22s ease;pointer-events:none}
   .dashboardTutorialCard{position:fixed;right:max(22px,env(safe-area-inset-right,0px));bottom:max(22px,env(safe-area-inset-bottom,0px));z-index:30002;width:min(410px,calc(100vw - 28px));max-height:min(520px,calc(100dvh - 28px));overflow:auto;overscroll-behavior:contain;padding:20px;border:1px solid rgba(103,232,249,.42);border-radius:22px;background:rgba(8,15,31,.985);color:#edf7ff;box-shadow:0 28px 85px rgba(0,0,0,.6);pointer-events:auto}
-  .dashboardTutorialHead,.dashboardTutorialActions{display:flex;align-items:center;justify-content:space-between;gap:10px}.dashboardTutorialProgress{font-size:11px;font-weight:900;color:#67e8f9;text-transform:uppercase;letter-spacing:.09em}
-  .dashboardTutorialClose{min-width:44px;min-height:44px;padding:0 12px;border:1px solid rgba(255,255,255,.12);border-radius:999px;background:rgba(255,255,255,.08);color:#fff;font-size:13px;font-weight:850;cursor:pointer}.dashboardTutorialCard h2{margin:12px 0 8px;font-size:23px;line-height:1.1}
-  .dashboardTutorialBody{color:#cbdaf2;font-size:14px;line-height:1.5}.dashboardTutorialBody p{margin:0 0 8px}.dashboardTutorialBody strong{color:#fff}.dashboardTutorialActions{margin-top:16px}
+  .dashboardTutorialHead,.dashboardTutorialActions{display:flex;align-items:center;justify-content:space-between;gap:10px}.dashboardTutorialProgress{font-size:12px;font-weight:900;color:#67e8f9;text-transform:uppercase;letter-spacing:.09em}
+  .dashboardTutorialClose{min-width:44px;min-height:44px;padding:0 12px;border:1px solid rgba(255,255,255,.12);border-radius:999px;background:rgba(255,255,255,.08);color:#fff;font-size:14px;font-weight:850;cursor:pointer}.dashboardTutorialCard h2{margin:12px 0 8px;font-size:24.5px;line-height:1.1}
+  .dashboardTutorialBody{color:#cbdaf2;font-size:15px;line-height:1.5}.dashboardTutorialBody p{margin:0 0 8px}.dashboardTutorialBody strong{color:#fff}.dashboardTutorialActions{margin-top:16px}
   .dashboardTutorialActions button{min-width:94px;min-height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#dbeafe;font-weight:850;cursor:pointer}.dashboardTutorialActions button.active{background:#2563eb;border-color:#60a5fa;color:#fff}.dashboardTutorialActions button:disabled{opacity:.35}
   @media(max-width:720px){
     .dashboardTutorialLaunchRow{margin-top:3px}.dashboardTutorialBtn{width:100%;min-height:46px}
     .dashboardTutorialCard{left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));bottom:max(10px,env(safe-area-inset-bottom,0px));width:auto;max-height:min(46dvh,370px);padding:16px;border-radius:18px}
-    .dashboardTutorialCard h2{margin-top:9px;font-size:19px}.dashboardTutorialBody{font-size:13.5px;line-height:1.42}.dashboardTutorialActions{margin-top:12px}
+    .dashboardTutorialCard h2{margin-top:9px;font-size:20px}.dashboardTutorialBody{font-size:14.5px;line-height:1.42}.dashboardTutorialActions{margin-top:12px}
   }
   @media(max-width:420px){.dashboardTutorialActions button{flex:1;min-width:0}.dashboardTutorialProgress{letter-spacing:.06em}}
-  @media(max-height:620px) and (max-width:720px){.dashboardTutorialCard{max-height:52dvh}.dashboardTutorialBody{font-size:13px}}
+  @media(max-height:620px) and (max-width:720px){.dashboardTutorialCard{max-height:52dvh}.dashboardTutorialBody{font-size:14px}}
   @media(prefers-reduced-motion:reduce){.dashboardTutorialSpotlight{transition:none!important}}
 
 /* Optimize the dashboard title for desktop header space. */
@@ -2276,7 +2276,7 @@ a.brand *{
 }
 @media(min-width:1121px){
   .top .name{
-    font-size:clamp(20px,1.375vw,22px);
+    font-size:clamp(21px,1.458vw,23px);
     line-height:1.04;
   }
 }
@@ -2297,7 +2297,7 @@ a.brand *{
 }
 .doyBulkLabel{
   color:var(--muted);
-  font-size:10.5px;
+  font-size:11.25px;
   font-weight:950;
   line-height:1;
   letter-spacing:.16px;
@@ -2321,7 +2321,7 @@ a.brand *{
   border-radius:10px;
   background:rgba(255,255,255,.05);
   color:var(--text);
-  font-size:11.5px;
+  font-size:12.5px;
   font-weight:950;
   line-height:1.1;
   cursor:pointer;
@@ -2357,7 +2357,7 @@ a.brand *{
   height:19px;
   border:1px solid currentColor;
   border-radius:6px;
-  font-size:13px;
+  font-size:14px;
   line-height:1;
 }
 .doyPresetGrid{
@@ -2370,7 +2370,7 @@ a.brand *{
   .doyBulkBtn{
     min-height:44px;
     padding:8px 7px;
-    font-size:11px;
+    font-size:12px;
   }
 }
 
@@ -2451,7 +2451,7 @@ a.brand *{
     isolation:isolate;
     background:transparent;
     box-shadow:none;
-    font-size:13px;
+    font-size:14px;
   }
   .shorelyHelpBtn,
   .shorelyHelpBtn:hover,
@@ -2510,7 +2510,7 @@ a.brand *{
     #historicTable thead th{position:sticky;top:0;z-index:1;background:#111929}
     #historicTable .chip{flex:none}
     #historicTable .tag{white-space:nowrap}
-    .historicControls .btn,.historicControls select,.historicControls .input{min-height:44px;font-size:12px}
+    .historicControls .btn,.historicControls select,.historicControls .input{min-height:44px;font-size:13px}
     /* Size the closed menu consistently and retain the platform's native picker. */
     .historicControls select,#datumSelect,#annualYearPicker{
       -webkit-appearance:none;
@@ -2531,7 +2531,7 @@ a.brand *{
     #datumSelect{min-height:42px}
     #datumHelpBtn{min-width:34px;min-height:34px}
     @media (max-width:900px),(pointer:coarse){
-      .historicControls .input,.historicControls select,#datumSelect,#annualYearPicker{font-size:16px}
+      .historicControls .input,.historicControls select,#datumSelect,#annualYearPicker{font-size:17px}
       .segBtn,.miniKeyBtn,.shorelyLegendItem,.doyModeBtn,.doyBulkBtn,.historicQuickDates .btn,
       .predictionToggle,#datumSelect{min-height:44px}
       #datumHelpBtn{min-width:40px;min-height:40px}
@@ -2585,16 +2585,16 @@ a.brand *{
         text-align:left;
         border:0;
         padding:0;
-        font-size:13px;
+        font-size:14px;
         line-height:1.35;
         overflow-wrap:normal!important;
       }
       #historicTable tbody tr td:nth-child(1){grid-area:date;font-weight:650}
       #historicTable tbody tr td:nth-child(2){grid-area:rank;text-align:right;color:var(--muted)}
-      #historicTable tbody tr td:nth-child(3){grid-area:height;font-size:16px}
-      #historicTable tbody td:nth-child(3)::after{content:" " attr(data-elevation-unit);font-size:12px;color:var(--muted)}
+      #historicTable tbody tr td:nth-child(3){grid-area:height;font-size:17px}
+      #historicTable tbody td:nth-child(3)::after{content:" " attr(data-elevation-unit);font-size:13px;color:var(--muted)}
       #historicTable tbody tr td:nth-child(4){grid-area:stage;text-align:right}
-      #historicTable .tag{font-size:12px;gap:6px;padding:5px 8px;white-space:nowrap!important}
+      #historicTable .tag{font-size:13px;gap:6px;padding:5px 8px;white-space:nowrap!important}
     }
     @media(max-width:440px){
       #annualViewSeg,#monthViewSeg{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
@@ -2602,7 +2602,7 @@ a.brand *{
       .historicControls{grid-template-columns:minmax(0,1fr)!important}
       .brandLogo img{max-width:68px;height:auto}
       .brand{gap:9px}
-      .brandTitle .name{font-size:18px}
+      .brandTitle .name{font-size:19px}
       .curLabel,.rangeLabel{line-height:1.3}
     }
     .gaugeMapControls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}
@@ -2616,7 +2616,7 @@ a.brand *{
     }
     .historicQuickDates .btn{min-height:36px}
     #histMeta{overflow-wrap:anywhere;line-height:1.45}
-    .dashboardProvider{display:block;margin-top:5px;font-size:12px;line-height:1.4;
+    .dashboardProvider{display:block;margin-top:5px;font-size:13px;line-height:1.4;
       color:var(--muted);font-weight:600;overflow-wrap:anywhere}
     .dashboardProvider:empty{display:none}
     button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{
@@ -2645,7 +2645,7 @@ a.brand *{
 .dashboardExport .dashboardExportStatus {
   flex:1 1 90px;
   color:var(--muted);
-  font-size:13px;
+  font-size:14px;
   font-weight:650;
   line-height:1.4;
   overflow-wrap:anywhere;
@@ -2686,7 +2686,7 @@ a.brand *{
   border:1px solid rgba(103,232,249,.34);
   border-radius:11px;
   font:inherit;
-  font-size:13px;
+  font-size:14px;
   font-weight:750;
   letter-spacing:.03em;
   cursor:pointer;
@@ -2701,7 +2701,7 @@ a.brand *{
 @media (max-width:440px) {
   .dashboardExport {gap:6px}
   .dashboardExport button {padding-inline:10px}
-  .dashboardExport .dashboardExportStatus {font-size:12px;flex-basis:74px}
+  .dashboardExport .dashboardExportStatus {font-size:13px;flex-basis:74px}
 }
 @media print {.dashboardExport {display:none}}
     @media(min-width:1121px){
@@ -2722,6 +2722,10 @@ a.brand *{
 
   <div class="top">
     <a class="brand" href="https://cupajoe.live/" target="_blank" rel="noopener">
+      <picture class="brandLogo">
+        <source type="image/webp" srcset="data:image/webp;base64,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">
+        <img src="assets/shorelysafe" alt="ShorelySafe" width="360" height="171" decoding="async" fetchpriority="low">
+      </picture>
       <div class="brandTitle">
 
         <div class="name" id="brandName"></div>
@@ -2896,7 +2900,7 @@ a.brand *{
     </div>
 
 
-    <div class="foot" id="threshKey" style="font-size:18px;">
+    <div class="foot" id="threshKey" style="font-size:19px;">
       <span class="tag" style="padding:10px 16px;">
         <span class="chip" style="background:var(--minor); width:14px; height:14px;"></span>
         Minor
@@ -3189,11 +3193,11 @@ let CHARTS_AVAILABLE = typeof window.Chart === "function";
 function initializeDashboardCharts(){
   Chart.register(floodBandsPlugin, tsFloodLineOverlayPlugin, drawDatasetLastPlugin, annualForecastRangePlugin, mirrorRightYAxisPlugin);
   Chart.defaults.animation = false;
-  Chart.defaults.font.size = 13;
+  Chart.defaults.font.size = 14;
   Chart.defaults.font.family = "Inter, Arial, Helvetica, sans-serif";
-  if(document.fonts && !document.fonts.check("700 13px Inter")){
+  if(document.fonts && !document.fonts.check("700 14px Inter")){
     // A chart can be ready before the local font. Re-measure once when it arrives.
-    document.fonts.load("700 13px Inter").then(()=>{
+    document.fonts.load("700 14px Inter").then(()=>{
       for(const chart of Object.values(Chart.instances)) chart.update("none");
     }).catch(()=>{ /* Platforms without the bundled font use the specified fallback. */ });
   }
@@ -5054,7 +5058,7 @@ const drawDatasetLastPlugin = {
     if (idx < 0) return;
 
     const meta = chart.getDatasetMeta(idx);
-    if (!meta || meta.hidden) return;
+    if (!meta || !chart.isDatasetVisible(idx)) return;
 
     const { ctx, chartArea } = chart;
     if(!ctx || !chartArea){
@@ -5783,6 +5787,7 @@ function ensureAnnual(){
 
       plugins: {
         legend: {
+          display:false,
           position: "bottom",
           labels: {
             color: "rgba(234,240,255,.88)",
@@ -5923,7 +5928,7 @@ function applyTsDateAxis(labels){
     autoSkipPadding:20,
     maxRotation:0,
     minRotation:0,
-    font:context=>({size:context.chart.width < 340 ? 10 : 12}),
+    font:context=>({size:context.chart.width < 340 ? 11 : 13}),
     padding:6,
     callback(value, index, ticks){
       const shortRange = this.max - this.min <= 30 * HOUR_MS;
@@ -5974,6 +5979,7 @@ function ensureTsChart(){
 
       plugins:{
         legend:{
+          display:false,
           labels:{
             color:"rgba(234,240,255,.88)",
             font:{ weight:"950" },
@@ -6039,14 +6045,14 @@ function ensureTsChart(){
         y:{
           ticks:{
             color:"rgba(169,182,211,.9)",
-            font:{ size:14, weight:"850" }
+            font:{ size:15, weight:"850" }
           },
           grid:{ color:"rgba(255,255,255,.06)" },
           title:{
             display:true,
             text: unitText(),
             color:"rgba(169,182,211,.9)",
-            font:{ size:18, weight:"950" }
+            font:{ size:19, weight:"950" }
           }
         }
       }
@@ -6315,24 +6321,15 @@ function styleTsLegendAsLines(){
   labels.generateLabels = buildTsLineLegendLabels;
 }
 
-let TS_LAYOUT_STABILIZE_TIMER = null;
-
 function stabilizeTsChartLayout(){
-  if(!tsChart) return;
+  // A chart created while collapsed may have no size. Responsive charts with
+  // a measured canvas already resize via Chart.js, including on font changes.
   const chart = tsChart;
-  const redraw = ()=>{
-    if(chart !== tsChart) return;
-    chart.resize();
-    chart.update("none");
-    syncChartZoomToData(chart);
-  };
-  if(typeof requestAnimationFrame === "function"){
-    requestAnimationFrame(()=>requestAnimationFrame(redraw));
-  }else{
-    redraw();
-  }
-  clearTimeout(TS_LAYOUT_STABILIZE_TIMER);
-  TS_LAYOUT_STABILIZE_TIMER = setTimeout(redraw, 140);
+  if(!chart || (chart.width && chart.height) || chart.$sizeFrame) return;
+  chart.$sizeFrame = requestAnimationFrame(()=>{
+    chart.$sizeFrame = null;
+    if(chart === tsChart && chart.canvas?.isConnected) chart.resize();
+  });
 }
 
 function annualForecastComponentSpread(rec, prefix){
@@ -6608,7 +6605,6 @@ function updateTsChartFromState(nowMs=Date.now()){
   );
   ensureTsChart();
   if(!tsChart) return;
-  styleTsLegendAsLines();
   tsChart.data.labels = labels;
   const tsDatasets = [tsObservedDataset(obsFiltered, {cachedHighs: !!STATE.obs24CachedHighs})];
   if(TS_ANNUAL_FORECAST_ENABLED){
@@ -7135,6 +7131,9 @@ async function fetchSeaLevelJson(){
     try{
       const res = await fetchWithTimeout(u, { cache:"no-cache" }, 8000);
       if(!res.ok) throw new Error(`HTTP ${res.status}`);
+      const etag = res.headers?.get?.("etag");
+      const hit = fetchSeaLevelJson.cached;
+      if(etag && hit?.url === u && hit.etag === etag) return hit;
       const normalized = normalizeSeaLevelJson(await res.json());
       const {station, datum} = normalized;
       const id = String(station);
@@ -7149,7 +7148,10 @@ async function fetchSeaLevelJson(){
       if(!monthly.length || new Set(monthly.map(row=>row.month)).size !== monthly.length){
         throw new Error("Sea-level cache has no unique monthly series");
       }
-      return { url:u, normalized, monthly };
+      const result = { url:u, normalized, monthly, etag };
+      // Daily values are needed only while validating the monthly series.
+      if(etag) fetchSeaLevelJson.cached = {...result, normalized:{...normalized,daily:[]}};
+      return result;
     }catch(e){
       errs.push(`${u} (${e?.message || e})`);
     }
@@ -8598,9 +8600,11 @@ function applyFilter(){
 
   const today = historicDateKey({t:new Date()});
   const rows = [];
+  const times = mode === "recent" ? new Map() : null;
   let rank = 0;
   for(const r of combinedHistoricRowsNavd()){
-    if(!Number.isFinite(r.ft) || !Number.isFinite(sortTime(r))) continue;
+    const time = sortTime(r);
+    if(!Number.isFinite(r.ft) || !Number.isFinite(time)) continue;
     const localDate = historicDateKey(r);
     if(!localDate || localDate < "2000-01-01" || localDate > today) continue;
     // A narrower filter must not change a tide's rank within the displayed era.
@@ -8608,12 +8612,14 @@ function applyFilter(){
     if((fromStr && localDate < fromStr) || (toStr && localDate > toStr)) continue;
     if((Number.isFinite(minNavd) && compareFeet(r.ft,minNavd) < 0)
       || (Number.isFinite(maxNavd) && compareFeet(r.ft,maxNavd) > 0)) continue;
-    rows.push(rank === r.rank ? r : {...r,rank});
+    const row = rank === r.rank ? r : {...r,rank};
+    if(times) times.set(row,time);
+    rows.push(row);
   }
 
   if(mode==="desc")   rows.sort((a,b)=>b.ft-a.ft);
   if(mode==="asc")    rows.sort((a,b)=>a.ft-b.ft);
-  if(mode==="recent") rows.sort((a,b)=>sortTime(b)-sortTime(a));
+  if(times) rows.sort((a,b)=>times.get(b)-times.get(a));
 
   renderHist(rows);
 }
@@ -8640,7 +8646,7 @@ const monthAvgTotalLabelPlugin = {
     ctx.save();
     const slot = (chart.chartArea.right - chart.chartArea.left) / labels.length;
     const compact = slot < 26;
-    ctx.font = `800 ${compact ? 11 : 12}px Inter, Arial, Helvetica, sans-serif`;
+    ctx.font = `800 ${chart.canvas.isConnected ? (compact ? 12 : 13) : 12}px Inter, Arial, Helvetica, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
 
@@ -8713,6 +8719,7 @@ function ensureMonthAvgChart(){
 
       plugins:{
         legend:{
+          display:false,
           position:"bottom",
           labels:{color:"rgba(234,240,255,.88)",font:{weight:"950"},boxWidth:16}
         },
@@ -8750,7 +8757,7 @@ function ensureMonthAvgChart(){
             autoSkip:false,
             minRotation:context=>context.chart.width < 500 ? 90 : 0,
             maxRotation:context=>context.chart.width < 500 ? 90 : 0,
-            font:context=>({size:context.chart.width < 340 ? 10 : 12})
+            font:context=>({size:context.chart.width < 340 ? 11 : 13})
           },
           grid:{color:"rgba(255,255,255,.06)"}
         },
@@ -9025,9 +9032,11 @@ async function initJSONBackedHistory(){
     HISTORY_LOAD_STATE = "loaded";
     applyFilter();
     await new Promise(resolve => setTimeout(resolve, 0));
-    updateMonthAveragesFromHistory();
     buildAnnualArrays();
     renderAnnual();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    updateMonthAveragesFromHistory();
+    await new Promise(resolve => setTimeout(resolve, 0));
     refreshDOYFromHistory();
     PEAKS_JSON_URL = url;
     HISTORY_ARCHIVE_ETAG = etag;
@@ -9052,7 +9061,7 @@ function combinedHistoricRowsNavd(){
 function buildHistoricRowsNavd(){
   // Canonical events arrive newest first. A stable height sort on the
   // reversed copy ranks equal heights oldest first without reparsing dates.
-  return [...HIGH_TIDES_NAVD].reverse()
+  return HIGH_TIDES_NAVD.filter(row=>row.y>=2000).reverse()
     .sort((a,b)=>b.ft-a.ft)
     .map((row,index)=>({...row,rank:index+1}));
 }
@@ -10064,7 +10073,9 @@ document.addEventListener("visibilitychange", resumeDashboard);
 
 window.addEventListener("pageshow", event => { if(event.persisted) resumeDashboard(); });
 
-setInterval(refreshDashboard, 5*60*1000);
+setInterval(()=>{
+  if(document.visibilityState !== "hidden") refreshDashboard();
+}, 5*60*1000);
 </script>
 <script id="shorely-dashboard-requested-polish">
 (function(){
@@ -10422,7 +10433,12 @@ setInterval(refreshDashboard, 5*60*1000);
           chart.options.plugins.legend.display = false;
         }
         const result = originalUpdate(...args);
-        requestAnimationFrame(() => renderHtmlLegend(chart));
+        if(!chart.$legendFrame){
+          chart.$legendFrame = requestAnimationFrame(() => {
+            chart.$legendFrame = null;
+            if(chart.canvas?.isConnected) renderHtmlLegend(chart);
+          });
+        }
         return result;
       };
       chart.$shorelyLegendUpdatePatched = true;
@@ -10957,6 +10973,15 @@ setInterval(refreshDashboard, 5*60*1000);
       return value;
     };
     const options = copy(chart.config.options);
+    // Keep print labels independent of the on-screen type scale.
+    for(const [axis,scale] of Object.entries(options.scales || {})){
+      const elevation = id==="tsChart" && axis==="y";
+      if(scale.ticks){
+        const font = scale.ticks.font;
+        scale.ticks.font = typeof font==="function" ? {size:12} : {...font,size:elevation ? 14 : 13};
+      }
+      if(scale.title) scale.title.font = {...scale.title.font,size:elevation ? 18 : 13};
+    }
     Object.assign(options,{animation:false,responsive:false,devicePixelRatio:4,events:[],maintainAspectRatio:false});
     options.plugins.legend = {display:false};
     options.plugins.tooltip = {enabled:false};

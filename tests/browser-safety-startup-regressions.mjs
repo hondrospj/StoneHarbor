@@ -60,7 +60,8 @@ try{
 
 const runIssued = '2026-11-03T18:00:00Z';
 const forecastStart = Date.parse('2026-11-03T21:00:00Z');
-const forecast = Array.from({length:75}, (_, i)=>({
+// Cover every hour of the 84-hour outlook, plus the leading partial hour.
+const forecast = Array.from({length:87}, (_, i)=>({
   t:new Date(forecastStart + i*3600000).toISOString(), source_twl_mean:5
 }));
 const chartTest = await createHarness({

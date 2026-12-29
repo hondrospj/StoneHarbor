@@ -89,6 +89,22 @@ test("the compact Pages archive preserves every normalized tide and all history 
   const results = statistics(actual);
   assert.ok(results.forecast?.sourceHighTides > 0);
   assert.deepEqual(results, statistics(expected));
+
+  const packedView = publication.packDashboardTides(cache, {display:true});
+  const view = history.decodeDashboardTides(JSON.parse(JSON.stringify(packedView)));
+  const displayed = {...expected, events:expected.events.filter(e => e.y >= 2000),
+    coverage:expected.coverage.filter(r => r.year >= 2000),
+    monthlyCoverage:expected.monthlyCoverage.filter(r => r.year >= 2000)};
+  assert.deepEqual(view, displayed);
+  assert.deepEqual(history.fitEvents(view.events), history.fitEvents(actual.events));
+  const visibleStats = statistics(view);
+  assert.deepEqual(visibleStats, statistics(displayed));
+  assert.deepEqual(visibleStats.forecast, results.forecast);
+  // A future backfill of eligible training records must never be discarded.
+  const early = cache.events.find(e => e.y < 2000);
+  const late = cache.events.find(e => e.y >= 2000);
+  const backfill = {...cache, events:[{...early,modelEligible:true},late]};
+  assert.deepEqual(publication.packDashboardTides(backfill, {display:true}), publication.packDashboardTides(backfill));
 });
 
 test("reject malformed dashboard history instead of silently dropping or inventing cycles", async () => {
@@ -129,6 +145,8 @@ test("Pages contains only the reviewed UI and public files, with a narrow write-
   await publication.stage(site);
   const packed = await fs.readFile(path.join(site, mirror));
   assert.equal(JSON.parse(packed).format, history.DASHBOARD_FORMAT);
+  const archive = JSON.parse(await fs.readFile(path.join(site, tides.CACHE_PATH)));
+  assert.deepEqual(JSON.parse(packed), JSON.parse(JSON.stringify(publication.packDashboardTides(archive, {display:true}))));
   await fs.writeFile(path.join(site, mirror), "stale before save");
   for (const directory of ["pages", "data"]) await fs.mkdir(path.join(temp, directory));
   const html = await fs.readFile(path.join(site, "index.html"), "utf8");
