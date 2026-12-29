@@ -15,7 +15,7 @@ const SLOTS = [
 ];
 const SLOT = /(<!--|\/\*) station:([\w-]+) (-->|\*\/)([\s\S]*?)\1 end-station:\2 \3/g;
 const ASSETS = [
-  "chart-license.txt", "chart.umd.js", "fonts/inter-4.1-OFL.txt", "fonts/inter-4.1-latin.woff2",
+  "chart-license.txt", "chart.umd.js", "fonts/inter-4.1-OFL.txt", "fonts/inter-4.1-latin.woff2", "fonts/inter-4.1-dashboard.woff2",
   ...["LICENSE.txt", "dist/leaflet.js", "dist/leaflet.js.map", "dist/leaflet.css",
     "dist/images/layers.png", "dist/images/layers-2x.png", "dist/images/marker-icon.png",
     "dist/images/marker-icon-2x.png", "dist/images/marker-shadow.png"]

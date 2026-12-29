@@ -14,20 +14,21 @@ for(const file of files){
  const node=()=>({textContent:'',innerHTML:'',querySelector:()=>null});
  const ctx={console,Date:FixedDate,fmtOutlookTime:new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit',timeZoneName:'short'}),THRESH:{MLLW:{minorLow:6,moderateLow:7,majorLow:8}},DISPLAY_DATUM:'MLLW',STATE:{},f48MinorHrsEl:node(),f48ModerHrsEl:node(),f48MajorHrsEl:node(),f48ListEl:node(),f48MetaEl:node(),toDisplayFtFromMllw:x=>x,unitText:()=> 'ft MLLW',fmtNiceDate:x=>x,fmtESTTime:x=>x};vm.createContext(ctx);
  ctx.FORECAST_WINDOW_HOURS=JSON.parse(source.match(/^const FORECAST_WINDOW_HOURS = (.*);$/m)[1]);
+ assert.equal(ctx.FORECAST_WINDOW_HOURS,84);
  if(source.includes('function petssForecastEndMs('))vm.runInContext(extract('petssForecastEndMs'),ctx);
  for(const f of ['compareFeet','formatFloodWindow','stageNameFromDisplayFt','stageColorVar','interpFtAtMs','isoFromMs','stageRank','splitIntervalByFloodThresholds','buildExactFloodAccounting','updateFloodOutlook48'])vm.runInContext(extract(f),ctx);
  let n=0;const check=(label,f)=>{f();checks++;n++;};
  const pts=rows=>rows.map(([h,ftDisplay])=>({ms:base+h*H,ftDisplay}));
  let a=ctx.buildExactFloodAccounting(pts([[0,5],[1,9],[2,5]]),base,base+2*H);
  check('threshold crossing integrates exact exclusive hours',()=>{assert.equal(a.coveredMs,2*H);assert.equal(a.minorMs,.5*H);assert.equal(a.moderateMs,.5*H);assert.equal(a.majorMs,.5*H);assert.equal(a.segments.length,1)});
- a=ctx.buildExactFloodAccounting(pts([[0,9],[1,9],[10,9],[11,9]]),base,base+72*H);
+ a=ctx.buildExactFloodAccounting(pts([[0,9],[1,9],[10,9],[11,9]]),base,base+84*H);
  check('missing nine-hour bracket contributes no forecast hours',()=>{assert.equal(a.coveredMs,2*H);assert.equal(a.majorMs,2*H)});
  check('flood periods separated by unknown support remain separate',()=>assert.equal(a.segments.length,2));
  ctx.STATE.pred72Mllw=[{t:new Date(base-4*H).toISOString(),ft:9},{t:new Date(base-H).toISOString(),ft:9}];ctx.updateFloodOutlook48();
  check('expired forecast is unavailable, never all-clear or zero flood hours',()=>{assert.equal(ctx.f48MajorHrsEl.textContent,'—');assert.match(ctx.f48ListEl.innerHTML,/Forecast unavailable/);assert.doesNotMatch(ctx.f48ListEl.innerHTML,/flooding free/)});
- ctx.STATE.pred72Mllw=[{t:new Date(base).toISOString(),ft:5},{t:new Date(base+H).toISOString(),ft:5},{t:new Date(base+72*H).toISOString(),ft:5}];ctx.updateFloodOutlook48();
- check('partial quiet forecast explicitly leaves missing hours unknown',()=>{assert.match(ctx.f48ListEl.innerHTML,/1.0 of 72.0 forecast hours/);assert.match(ctx.f48ListEl.innerHTML,/remaining hours are unknown/);assert.doesNotMatch(ctx.f48ListEl.innerHTML,/Next 72 hours stay flooding free/)});
- ctx.STATE.pred72Mllw=Array.from({length:73},(_,i)=>({t:new Date(base+i*H).toISOString(),ft:5}));ctx.updateFloodOutlook48();
+ ctx.STATE.pred72Mllw=[{t:new Date(base).toISOString(),ft:5},{t:new Date(base+H).toISOString(),ft:5},{t:new Date(base+84*H).toISOString(),ft:5}];ctx.updateFloodOutlook48();
+ check('partial quiet forecast explicitly leaves missing hours unknown',()=>{assert.match(ctx.f48ListEl.innerHTML,/1.0 of 84.0 forecast hours/);assert.match(ctx.f48ListEl.innerHTML,/remaining hours are unknown/);assert.doesNotMatch(ctx.f48ListEl.innerHTML,/Next 84 hours stay flooding free/)});
+ ctx.STATE.pred72Mllw=Array.from({length:85},(_,i)=>({t:new Date(base+i*H).toISOString(),ft:5}));ctx.updateFloodOutlook48();
  check('complete quiet forecast retains existing all-clear behavior',()=>{assert.match(ctx.f48ListEl.innerHTML,/No flood periods forecast/);assert.doesNotMatch(ctx.f48ListEl.innerHTML,/unknown|Partial forecast/)});
  if(source.includes('STATE.waterForecastProvider')){
   check('outlook keeps the selected provider and issuance without repeating details below the chart',()=>{
@@ -38,7 +39,7 @@ for(const file of files){
    for(const provider of ['ShorelySafe V41','ShorelySafe V41 + GEFS','NOAA PETSS fallback']){
     ctx.showDashboardForecastProvider(provider);ctx.updateFloodOutlook48();
     assert.equal(ctx.STATE.waterForecastProvider,provider);
-    assert.equal(label.textContent,provider);
+    assert.equal(label.textContent,provider.startsWith('ShorelySafe') ? '' : provider);
     assert.equal(Date.parse(ctx.STATE.petssIssuedTime),base);
     assert.equal(ctx.f48MetaEl.textContent,'');
     assert.match(ctx.f48ListEl.innerHTML,/No flood periods forecast/);
@@ -48,10 +49,10 @@ for(const file of files){
  ctx.STATE.pred72Mllw=Array.from({length:144},(_,i)=>({t:new Date(base+(i-11)*H).toISOString(),ft:9}));
  ctx.updateFloodOutlook48();
  check('a run issued twelve hours ago counts only the supported future interval',()=>{
-   assert.equal(ctx.f48MajorHrsEl.textContent,ctx.FORECAST_WINDOW_HOURS===null?'132.0':'72.0');
+   assert.equal(ctx.f48MajorHrsEl.textContent,'84.0');
    assert.doesNotMatch(ctx.f48ListEl.innerHTML,/Partial forecast|unknown/);
  });
- ctx.STATE.pred72Mllw=[{t:new Date(base).toISOString(),ft:9},{t:new Date(base+H).toISOString(),ft:9},{t:new Date(base+72*H).toISOString(),ft:9}];ctx.updateFloodOutlook48();
+ ctx.STATE.pred72Mllw=[{t:new Date(base).toISOString(),ft:9},{t:new Date(base+H).toISOString(),ft:9},{t:new Date(base+84*H).toISOString(),ft:9}];ctx.updateFloodOutlook48();
  check('partial flood totals labelled as available periods only',()=>{assert.equal(ctx.f48MajorHrsEl.textContent,'1.0');assert.match(ctx.f48ListEl.innerHTML,/Partial forecast coverage/)});
  const field=name=>JSON.parse(source.match(new RegExp('^const '+name+' = (.*);$', 'm'))[1]);
  ctx.THRESH=field('THRESH');
@@ -110,7 +111,7 @@ for(const file of files){
    resume.resumeDashboard();
    assert.deepEqual(calls,['render','request']);
    calls.length=0;
-   if(ctx.FORECAST_WINDOW_HOURS===null){
+   if(source.includes('function consistentV41(')){
      resume.STATE.pred72Mllw.pop();
      resume.resumeDashboard();
      assert.deepEqual(calls,['clear','render','request']);

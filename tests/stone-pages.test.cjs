@@ -92,6 +92,11 @@ test("the compact Pages archive preserves every normalized tide and all history 
 
   const packedView = publication.packDashboardTides(cache, {display:true});
   const view = history.decodeDashboardTides(JSON.parse(JSON.stringify(packedView)));
+  const columns = publication.packTideColumns(packedView);
+  const columnBytes = JSON.stringify(columns);
+  const deflate = require("node:zlib").gzipSync;
+  assert.ok(deflate(columnBytes).length < deflate(JSON.stringify(packedView)).length / 2);
+  assert.deepEqual(history.decodeDashboardTides(JSON.parse(columnBytes)), view);
   const displayed = {...expected, events:expected.events.filter(e => e.y >= 2000),
     coverage:expected.coverage.filter(r => r.year >= 2000),
     monthlyCoverage:expected.monthlyCoverage.filter(r => r.year >= 2000)};
@@ -121,6 +126,50 @@ test("reject malformed dashboard history instead of silently dropping or inventi
       .map(([column,value]) => ({events:[first.with(column,value), second]}))
   ]) assert.throws(() => history.decodeDashboardTides({...data, ...changes}), /Invalid Stone Harbor/);
   assert.throws(() => publication.packDashboardTides({...cache, events:[rows[0],rows[0]]}), /duplicate/);
+});
+
+test("column transport preserves irregular intervals, subminute readings and nonstandard IDs", async () => {
+  const cache = JSON.parse(await fs.readFile(path.join(__dirname, "..", tides.CACHE_PATH)));
+  const rows = cache.events.filter(e=>e.t && e.crest).slice(0,4);
+  const packed = publication.packDashboardTides({...cache,events:rows});
+  packed.events[1][3] += 1234;
+  packed.events[1][5] -= 1;
+  packed.events[2].push("alternate-id");
+  const compact = publication.packTideColumns(packed);
+  assert.equal(compact.events.minutes,false);
+  assert.deepEqual(history.decodeDashboardTides(compact),history.decodeDashboardTides(packed));
+  for (const mutate of [
+    c => c.days.pop(), c => c.observed[0]=false, c => c.crests[1]=0.25,
+    c => c.feet[0]=null, c => c.profiles[2]=-1, c => c.minutes="true",
+    c => c.windows.shift(), c => c.windows.push(c.windows[0])
+  ]) {
+    const bad=structuredClone(compact);
+    mutate(bad.events);
+    assert.throws(()=>history.decodeDashboardTides(bad),/Invalid Stone Harbor/);
+  }
+});
+
+test("monthly delivery matches the dashboard calculation for every eligible month", async () => {
+  const vm = require("node:vm");
+  const source = JSON.parse(await fs.readFile(path.join(__dirname,"../data/sealevel.json")));
+  const html = await fs.readFile(path.join(__dirname,"../pages/index.html"),"utf8");
+  const js = html.slice(html.indexOf("function dashboardGaugeNumber("),html.indexOf("function dashboardNoaaTimeIsValid(")) +
+    html.slice(html.indexOf("function seaLevelNumber("),html.indexOf("function seaLevelBaseline("));
+  const compact = publication.packMonthlySeaLevel(source);
+  const result = input=>vm.runInNewContext(js+
+    "\nJSON.stringify(validSeaLevelMonths(normalizeSeaLevelJson(data)).map(r=>[r.month,r.ft,r.days]))",
+    {data:input,USGS_SITE:"01411360"});
+  assert.equal(result(source),result(compact));
+  assert.equal(compact.count,compact.monthly.length);
+  assert.ok(compact.count>300 && !compact.daily);
+  const makeDays = (month,n)=>Array.from({length:n},(_,i)=>({
+    date:"2025-"+month+"-"+String(i+1).padStart(2,"0"),ft:i/100
+  }));
+  const partial = {...source,monthly:[],daily:[
+    ...makeDays("01",13), ...makeDays("01",1), ...makeDays("02",14)
+  ]};
+  assert.deepEqual(publication.packMonthlySeaLevel(partial).monthly.map(m=>m.month),["2025-02"]);
+  assert.throws(()=>publication.packMonthlySeaLevel({...source,datum:"MSL"}),/source/);
 });
 
 test("no writes if the available forecast cycle regresses", async t => {
@@ -173,12 +222,31 @@ test("live verification retries a stale hash and rejects a persistent mismatch",
   t.after(() => fs.rm(temp, {recursive:true, force:true}));
   const site = path.join(temp, "site");
   await publication.stage(site);
+  const output = await publication.packageSite(site);
+  const original = await fs.readFile(path.join(site, "index.html"),"utf8");
+  const delivered = await fs.readFile(path.join(output, "index.html"),"utf8");
+  const slot = /^const FUTURE_FLOOD_PREDICTIONS = (.*);$/m;
+  assert.equal(delivered.replace(slot,""), original.replace(slot,""));
+  const scenarios = JSON.parse(original.match(slot)[1]), compact = JSON.parse(delivered.match(slot)[1]);
+  assert.deepEqual(Object.keys(compact),Object.keys(scenarios));
+  assert.ok(delivered.length < original.length);
+  for(const [name,rows] of Object.entries(scenarios)){
+    assert.deepEqual(compact[name].map(r=>r.year),rows.map(r=>r.year));
+    rows.forEach((r,i)=>{
+      for(const stage of ["minor","moderate","major","total"]){
+        for(const field of ["Mean","P05","P95"])assert.equal(compact[name][i][stage+field],r[stage+field]);
+      }
+    });
+  }
+  assert.deepEqual(JSON.parse(await fs.readFile(path.join(output,tides.FUTURE_PATH))).scenarios,scenarios);
+  delete scenarios.Baseline[0].minorP05;
+  assert.throws(()=>publication.chartIndex({html:original,scenarios}),/Invalid projection/);
   let indexCalls = 0, mirrorCalls = 0;
   const fetchImpl = async url => {
     const name = new URL(url).pathname.replace(/^\/StoneHarbor\//, "");
     if (!name && ++indexCalls === 1) return new Response("stale");
     if (name === mirror && ++mirrorCalls === 1) return new Response("stale");
-    return new Response(await fs.readFile(path.join(site, name || "index.html")));
+    return new Response(await fs.readFile(path.join(output, name || "index.html")));
   };
   await publication.verify(site, {fetchImpl, attempts:2, retryMs:0});
   assert.equal(indexCalls, 2);
@@ -277,6 +345,9 @@ test("main dashboard uses only V41 and clears expired forecasts even if other pr
   await context.updateForecastTimeseries();
   assert.equal(state.pred72Mllw.length, 0);
   assert.equal(label.textContent, "Forecast unavailable");
-  assert.deepEqual(requests, Array(5).fill([origin+"latest.json", origin+"latest.csv"]).flat());
+  assert.deepEqual(requests, [
+    ...Array(3).fill([origin+"latest.json", origin+"latest.csv"]).flat(),
+    origin+"latest.json", origin+"latest.json"
+  ]);
   assert.doesNotMatch(html, /GEFS|GEPS|fetchPETSSForecast|petss_forecast\.json/i);
 });

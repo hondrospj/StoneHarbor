@@ -7,7 +7,9 @@ export function checkForecastInput(source, check) {
   const constant = name => JSON.parse(source.match(new RegExp('^const '+name+' = (.*);$', 'm'))[1]);
   const shared = source.includes('const V41_FORECAST_PROVIDER =');
   const start = source.indexOf(shared ? 'const V41_FORECAST_PROVIDER =' : 'const STONE_HARBOR_V41_PROVIDER =');
-  const lifetime = constant('FORECAST_WINDOW_HOURS') === null ? 18 : 24;
+  // Forecast validity is independent of the number of hours on screen.
+  const pages = source.includes('function consistentV41(');
+  const lifetime = pages ? 18 : 24;
   const end = source.indexOf('async function fetchIV(', start);
   assert(start >= 0 && end > start);
   const context = vm.createContext({URL,OFFSET_FROM_MLLW:constant('OFFSET_FROM_MLLW')});
@@ -71,7 +73,7 @@ export function checkForecastInput(source, check) {
     ])assert.throws(()=>read(undefined,undefined,alter),/station, datum, or issue/);
   });
   // Pages uses a pure V41 feed. The separate root deployment accepts a blend.
-  if(!shared && constant('FORECAST_WINDOW_HOURS') === null)check('Stone Harbor Pages rejects missing or contradictory V41 metadata',()=>{
+  if(pages)check('Stone Harbor Pages rejects missing or contradictory V41 metadata',()=>{
     for (const alter of [
       m=>{delete m.files['latest.csv'];}, (_,map)=>{delete map.sourceCsvSha256;},
       (_,map)=>{delete map.issuedUtc;}, (_,map)=>{map.issuedUtc=t(-1);},

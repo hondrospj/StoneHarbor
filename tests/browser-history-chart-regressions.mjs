@@ -113,7 +113,7 @@ await run('mobile historic dates follow Eastern time across UTC New Year', {
 });
 
 await run('slow history installs both legends and the annual tooltip shows just the live total', {
-  now:'2026-12-31T17:00:00Z', localDelays:{'data/peaks_navd88.json':2800,'data/dashboard_tides.json':2800}
+  now:'2026-12-31T17:00:00Z', localDelays:{'data/peaks_navd88.json':2800,'data/dashboard_tides.json':2800,'data/dashboard_tides_v2.json':2800}
 }, async page => {
   const result = await page.evaluate(() => {
     const c = Chart.getChart('annualChart');
@@ -130,7 +130,7 @@ await run('slow history installs both legends and the annual tooltip shows just 
     };
   });
   assert.deepEqual(result.title,['2026']);
-  assert.deepEqual(result.footer,[`Total: ${result.total} floods`]);
+  assert.deepEqual(result.footer,[`Total floods: ${result.total}`]);
   assert.deepEqual(result.body,[]);
   assert.doesNotMatch(result.note,/archive through/i);
   assert.equal(result.monthly,'');
@@ -138,5 +138,70 @@ await run('slow history installs both legends and the annual tooltip shows just 
   for(const id of ['annualChart','monthAvgChart']){
     assert.equal(await page.locator(`#shorelyLegend-${id} button`).count(),3);
     assert.equal(await page.evaluate(id=>Chart.getChart(id).options.plugins.legend.display,id),false);
+  }
+});
+
+await run('annual hover, legend pairs and narrow year picker use the same flood counts', {
+  viewport:{width:1280,height:940}, now:'2026-12-29T18:00:00Z'
+}, async page=>{
+  const chart=page.locator('#annualChart');
+  const legend=page.locator('#shorelyLegend-annualChart button');
+  const choose=stage=>page.locator('#annualViewSeg [data-val="'+stage+'"]').click();
+  const hover=async (name,indices)=>{
+    const point=await page.evaluate(indices=>{
+      const c=annualChart, index=c.data.labels.length-1;
+      const count=indices.reduce((sum,i)=>sum+c.data.datasets[i].data[index],0);
+      return {x:c.scales.x.getPixelForValue(index),
+        y:(c.chartArea.top+c.chartArea.bottom)/2, year:String(c.data.labels[index]), count};
+    },indices);
+    await chart.hover({position:{x:point.x,y:point.y}});
+    const text=name+': '+point.count;
+    await page.waitForFunction(({text,year})=>{
+      const t=annualChart.tooltip;
+      return t.opacity>0 && t.title[0]===year && t.footer.join(' ')===text;
+    },{text,year:point.year});
+    assert.equal(await page.locator('#annualCountLabel').textContent(),name);
+  };
+  await hover('Total floods',[0,1,2]);
+  for(const [i,name] of ['Minor','Moderate','Major'].entries()){
+    await choose(name.toLowerCase());
+    await hover(name+' floods',[i]);
+  }
+  for(const [hide,name,indices] of [
+    [0,'Moderate and major floods',[1,2]],
+    [1,'Minor and major floods',[0,2]],
+    [2,'Minor and moderate floods',[0,1]]
+  ]){
+    await choose('total');
+    await legend.nth(hide).click();
+    await hover(name,indices);
+  }
+  await page.locator('#annualPredictionToggle').click();
+  await page.evaluate(()=>{
+    const c=annualChart, index=c.data.labels.length-1;
+    c.tooltip.setActiveElements([0,1].map(datasetIndex=>({index,datasetIndex})),c.getDatasetMeta(0).data[index]);
+  });
+  for(const width of [390,280,320,768,1280]){
+    await page.setViewportSize({width,height:960});
+    await page.waitForFunction(()=>Math.abs(annualChart.width-annualChart.canvas.parentElement.clientWidth)<2);
+    const check=await page.evaluate(()=>{
+      const c=annualChart, result=[], open=c.tooltip;
+      // An already-open tooltip must fit before any fresh touch or pointer event.
+      result.push(open.opacity>0 && open.x>=-1 && open.x+open.width<=c.width+1 &&
+        open.y>=-1 && open.y+open.height<=c.height+1 &&
+        open.footer.join(' ').startsWith('Minor and moderate floods: '));
+      for(const index of [0,c.data.labels.length-1]){
+        const target=c.getDatasetMeta(0).data[index];
+        c.tooltip.setActiveElements([0,1].map(datasetIndex=>({index,datasetIndex})),target);
+        const t=c.tooltip;
+        result.push(t.x>=-1 && t.x+t.width<=c.width+1 && t.y>=-1 && t.y+t.height<=c.height+1 &&
+          t.options.footerFont.size>=17 && t.footer.join(' ').startsWith('Minor and moderate floods: '));
+      }
+      for(const el of document.querySelectorAll('#annualAcc .annualReadout, #annualAcc .segBtn, #shorelyLegend-annualChart button')){
+        result.push(el.scrollWidth<=el.clientWidth+1);
+      }
+      return result;
+    });
+    assert.ok(check.every(Boolean),'labels must fit at '+width+' px');
   }
 });

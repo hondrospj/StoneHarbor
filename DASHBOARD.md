@@ -1,9 +1,30 @@
 # Coastal flood dashboard
 
-The public client runs directly from `index.html`. Serve the repository root over HTTP for local testing. The archive, fonts, charts and map scripts load from the same site. The selected station’s live readings, forecast, alert feed and map tiles use their configured external services.
+GitHub Pages uses `pages/index.html` as its source. The repository root has a separate development entry point. To reproduce the public site from the checked-in files, use Node.js 24 and a new staging directory outside the checkout.
 
 ```sh
-python3 -m http.server 8080 --bind 127.0.0.1
+node tools/stone_pages_site.js stage ../stone-preview
+node tools/stone_pages_site.js package ../stone-preview
+DASHBOARD_ROOT="$PWD/../stone-preview-public" node tests/dashboard-exports.cjs
+python3 -m http.server 8080 --bind 127.0.0.1 --directory ../stone-preview-public
+```
+
+The six-hour workflow updates and saves the full source files before packaging. It uploads only the `-public` directory. Verification rebuilds the expected page from the full staging directory and compares every public file, including both index URLs. The archive, fonts, charts and map scripts load from the same site. Live readings, forecast, alerts and tiles use their configured services.
+
+## Download size and data checks
+
+* The page embeds the original means and 5th and 95th percentiles for each year, flood stage, total and scenario. The complete output is available in `data/future_flood_counts.json`.
+* `data/dashboard_tides_v2.json` stores consecutive differences in crest times and local dates, plus the original heights, observation offsets and source profiles. The publisher reconstructs every record and rejects any difference. Older clients can use `data/dashboard_tides.json`. Both are generated from `data/peaks_navd88.json`.
+* `data/dashboard_monthly.json` contains the checked monthly values from 2000 onward. Each needs at least 14 distinct days. The complete daily series remains in `data/sealevel.json`. A bad or missing compact file triggers a fallback to the previous source.
+* The mobile picker, tooltip and annual CSV use the same selected flood stages. Use `node tests/browser-history-chart-regressions.mjs` with the offline test vendors to exercise pointer hovers and resizing.
+
+The variable Inter subset was built with FontTools 4.63.0 and Brotli 1.2.1. Both WOFF2 files are checked in and covered by `assets/fonts/inter-4.1-OFL.txt`. The browser can load the full Latin file for extra characters. To reproduce the smaller file from the repository root, run the following command.
+
+```sh
+python3 -m fontTools.subset assets/fonts/inter-4.1-latin.woff2 \
+  --unicodes=U+0020-007E,U+00A0-00BF,U+00D7,U+00F7,U+2000-203F,U+20AC,U+2122,U+2190,U+2192,U+2212 \
+  --layout-features+=tnum,zero,case --flavor=woff2 --recalc-bounds --no-recalc-timestamp \
+  --output-file=assets/fonts/inter-4.1-dashboard.woff2
 ```
 
 ## Shared client

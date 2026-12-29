@@ -22,7 +22,8 @@ for(const file of files){
  let payload;
  const ctx={URL,Date,WEST_WILDWOOD_CONTROL_STATION:'8534720',WEST_WILDWOOD_HIGH_TIME_OFFSET_MINUTES:57,WEST_WILDWOOD_HIGH_HEIGHT_FACTOR:1.04,COOPS_APP:'regression',USGS_SITE:'test',USGS_PARAM_PRIMARY:'62620',NOAA_SEA_LEVEL_STATION_CANDIDATES:['test'],SEA_LEVEL_HISTORY_BEGIN_DATE:'19000101',nowISO:()=> '2026-10-21T00:00:00Z',ymdCompactFromISO:()=> '20261021',isoFromNOAAPoint:t=>t.replace(' ','T')+':00Z',fetchWithTimeout:async()=>({ok:true,json:async()=>payload})};
  vm.createContext(ctx);
- for(const f of ['dashboardGaugeNumber','dashboardNoaaTimeIsValid','fetchNOAAHiloHighs','fetchUSGSDailySeaLevel','fetchNOAAMonthlySeaLevel'])vm.runInContext(extract(f),ctx);
+ vm.runInContext(source.slice(source.indexOf('const SEA_LEVEL_MIN_DAILY_VALUES_PER_MONTH'),source.indexOf('function validSeaLevelMonths(')),ctx);
+ for(const f of ['seaLevelNumber','dashboardGaugeNumber','dashboardNoaaTimeIsValid','fetchNOAAHiloHighs','fetchUSGSDailySeaLevel','fetchNOAAMonthlySeaLevel'])vm.runInContext(extract(f),ctx);
  const check=(label,fn)=>{fn();checks++;};
  checkForecastInput(source,check);
  if(source.includes('function normalizePetssJsonToPoints(')){
@@ -40,7 +41,7 @@ for(const file of files){
  payload={value:{timeSeries:[{sourceInfo:{siteCode:[{value:'test'}]},variable:{variableCode:[{value:'62620'}],unit:{unitCode:'ft'},options:{option:[{optionCode:'00003'}]},noDataValue:-9},values:[{value:[null,{dateTime:'bad date',value:'3'},{dateTime:'2026-10-21T01:00:00Z',value:''},{dateTime:'2026-10-21T02:00:00Z',value:-9},{dateTime:'2026-10-21T03:00:00Z',value:'0'},{dateTime:'2026-10-21T04:00:00Z',value:'-1.25'}]}]}]}};
  const daily=await ctx.fetchUSGSDailySeaLevel();
  check('USGS declared finite sentinel and invalid times excluded',()=>assert.deepEqual(Array.from(daily,p=>p.ft),[0,-1.25]));
- payload={metadata:{id:'test'},data:[null,{year:2026,month:0,MSL:1},{year:2026,month:13,MSL:1},{year:2026,month:1.5,MSL:1},{year:'',month:1,MSL:1},{year:2026.5,month:1,MSL:1},{year:2026,month:1,MSL:null},{year:2026,month:1,MSL:''},{year:2026,month:1,MSL:[]},{year:2026,month:1,MSL:'0'},{year:'2026',month:'2',MSL:'-0.1'},{year:2026,month:3,MSL:0.2}]};
+ payload={metadata:{id:'test'},data:[null,{year:2026,month:0,MSL:1},{year:2026,month:13,MSL:1},{year:2026,month:1.5,MSL:1},{year:'',month:1,MSL:1},{year:2026.5,month:1,MSL:1},{year:2026,month:1,MSL:null},{year:2026,month:1,MSL:''},{year:2026,month:1,MSL:[]},{year:2026,month:1,MSL:'0',days:14},{year:'2026',month:'2',MSL:'-0.1',days:28},{year:2026,month:3,MSL:0.2,days:31},{year:2026,month:4,MSL:0.1,days:13}]};
  const monthly=await ctx.fetchNOAAMonthlySeaLevel();
  check('monthly means retain actual zero, drop missing and invalid calendar fields',()=>assert.deepEqual(Array.from(monthly,p=>p.ft),[0,-.1,.2]));
  check('monthly means have real canonical UTC clocks',()=>assert.deepEqual(Array.from(monthly,p=>p.t),['2026-01-15T00:00:00Z','2026-02-15T00:00:00Z','2026-03-15T00:00:00Z']));

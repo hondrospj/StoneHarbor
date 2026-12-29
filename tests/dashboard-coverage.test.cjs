@@ -13,7 +13,7 @@ function context(coverage){
   const ctx=vm.createContext({IndividualHighTides:tides,THRESH:{NAVD88:threshold},getESTParts:()=>({y:2026,m:10,d:29}),doyStageLabel:()=>"≥ 4 ft",console});
   ctx.coverage=coverage;
   vm.runInContext("let annualCoverageByYear=new Map(coverage.map(row=>[row.year,row])),annualPredictionLookup=new Map(),DOY_CACHE=null;",ctx);
-  for(const name of ["doyCompleteHistoricalYear","annualTooltipFooter","buildDOYYearDailyCountsFromEvents","computeDOYStatsFromEvents","buildDoyAverageSeriesFromYearSeries","seasonalHistoricForecastInfo"]){vm.runInContext(extract(name),ctx);}
+  for(const name of ["doyCompleteHistoricalYear","annualFloodLabel", "annualTooltipSize", "annualTooltipLines", "annualTooltipFooter","buildDOYYearDailyCountsFromEvents","computeDOYStatsFromEvents","buildDoyAverageSeriesFromYearSeries","seasonalHistoricForecastInfo"]){vm.runInContext(extract(name),ctx);}
   return ctx;
 }
 const coverage=[
@@ -53,7 +53,7 @@ test("observed annual totals stay concise for current, complete and partial year
   const ctx=context(coverage);
   for(const [year,total] of [[2020,1],[2022,2],[2023,0],[2026,43],[2026,46]]){
     const footer=ctx.annualTooltipFooter([{label:String(year)}],total);
-    assert.deepEqual(Array.from(footer),[`Total: ${total} ${total===1?"flood":"floods"}`]);
+    assert.deepEqual(Array.from(footer),[`Total floods: ${total}`]);
   }
   assert(html.includes("return annualTooltipFooter(items,total)"));
   assert.doesNotMatch(html,/Recorded tides;|cycles available|Archive through|Averages use completed months/);

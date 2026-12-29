@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <link rel="preload" href="assets/fonts/inter-4.1-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/inter-4.1-dashboard.woff2" as="font" type="font/woff2" crossorigin>
   <!-- station:metadata -->
 <title>Stone Harbor Tidal Flood Dashboard</title>
   <link rel="canonical" href="https://cupajoe.live/stone-harbor/flooddashboard/">
@@ -18,7 +18,7 @@
   <link rel="preload" as="script" href="assets/chart.umd.js">
 <!-- end-station:metadata -->
   <style>#monthAvgMeta:empty, #doyMeta:empty, #seaLevelMeta:empty {display:none}</style>
-  <style id="dashboard-highlands-ui-20261019" data-ui-sha256="4310f51445682e7f0ff75528ff2da7b541354126dea7e3296dd194e535befe82">
+  <style id="dashboard-highlands-ui-20261019" data-ui-sha256="ce92aa4c5b8d94e9ea8755aeb2524dc9789e67caca2538b9a0f6fd60a7cc3d8d">
 
 :root{
   --bg:#0b1220;
@@ -2244,10 +2244,6 @@ a.brand *{
     /* end shorely checkbox legends */
 
 
-    .annualYearPicker{display:none}
-    @media (max-width:640px), (pointer:coarse){
-      .annualYearPicker:not([hidden]){display:block;min-height:44px;max-width:100%;margin:8px auto;font-size:17px}
-    }
 </style>
   <style id="dashboard-2-tutorial-style">
   .top .name{font-size:clamp(22px,2.491vw,29.5px);white-space:normal;overflow:visible;text-overflow:clip;line-height:1.03}
@@ -2483,6 +2479,16 @@ a.brand *{
       font-style:normal;
       font-weight:100 900;
       font-display:swap;
+      src:url("assets/fonts/inter-4.1-dashboard.woff2") format("woff2"),
+          url("assets/fonts/inter-4.1-latin.woff2") format("woff2");
+    }
+    /* Load additional Latin glyphs only if a name or alert uses them. */
+    @font-face{
+      font-family:Inter;
+      font-style:normal;
+      font-weight:100 900;
+      font-display:swap;
+      unicode-range:U+C0-D6,U+D8-F6,U+F8-1FFF,U+2040-20AB,U+20AD-2121,U+2123-218F,U+2191,U+2193-2211,U+2213-2263,U+2266-2712,U+2714-FFFF;
       src:url("assets/fonts/inter-4.1-latin.woff2") format("woff2");
     }
     /* Inter 4.1 from The Inter Project Authors, SIL OFL 1.1. Ship the
@@ -2528,6 +2534,27 @@ a.brand *{
     }
     .segBtn{min-height:40px}
     #historyScope{line-height:1.45}
+    #annualAcc .accTitle{font-size:clamp(16px,1.55vw,19px);overflow-wrap:anywhere}
+    #annualAcc .accBody{container-type:inline-size}
+    #annualViewSeg .segBtn,#shorelyLegend-annualChart{
+      font-size:clamp(15px,2.3cqi,17px);line-height:1.25
+    }
+    #annualViewSeg .segBtn{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+    #shorelyLegend-annualChart .shorelyLegendItem{min-height:44px}
+    .annualReadout{display:none}
+    @media(max-width:640px),(pointer:coarse){
+      .annualReadout:not([hidden]){
+        display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 12px;
+        margin:10px 0 0;text-align:center;font-size:clamp(17px,3cqi,20px);font-weight:800
+      }
+      #annualYearPicker{min-height:46px;width:min(14rem,100%);min-width:0;max-width:100%;margin:0;font-size:inherit}
+    }
+    @container (max-width:450px){
+      #annualAcc #annualViewSeg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+      #shorelyLegend-annualChart{display:grid;grid-template-columns:1fr 1.24fr 1fr;gap:2px}
+      #shorelyLegend-annualChart .shorelyLegendItem{padding:4px 0;flex-wrap:wrap;gap:4px;min-width:0}
+      #shorelyLegend-annualChart .shorelyLegendText{width:100%;overflow-wrap:anywhere}
+    }
     #datumSelect{min-height:42px}
     #datumHelpBtn{min-width:34px;min-height:34px}
     @media (max-width:900px),(pointer:coarse){
@@ -3025,7 +3052,10 @@ a.brand *{
       </div>
 
       <div class="chartWrap"><canvas id="annualChart" role="img" aria-label="Annual coastal flooding"></canvas></div>
-      <select id="annualYearPicker" class="input annualYearPicker" aria-label="Flood count by year" hidden></select>
+      <div class="annualReadout" hidden>
+        <label for="annualYearPicker" id="annualCountLabel"></label>
+        <select id="annualYearPicker" class="input" aria-label="Flood count by year" aria-describedby="annualCountLabel"></select>
+      </div>
       <div class="annualControls" aria-label="Annual prediction scenarios">
         <div class="scenarioKey" id="annualScenarioKey"></div>
       </div>
@@ -3181,14 +3211,14 @@ a.brand *{
     </div>
   </section>
 </div>
-<script src="assets/chart.umd.js"></script>
+<script defer src="assets/chart.umd.js"></script>
 <!-- station:archive-library -->
-<script src="assets/individual-high-tides.js"></script>
+<script defer src="assets/individual-high-tides.js"></script>
 <!-- end-station:archive-library -->
 <script>
 const TZ = "America/New_York";
 
-let CHARTS_AVAILABLE = typeof window.Chart === "function";
+let CHARTS_AVAILABLE = false;
 
 function initializeDashboardCharts(){
   Chart.register(floodBandsPlugin, tsFloodLineOverlayPlugin, drawDatasetLastPlugin, annualForecastRangePlugin, mirrorRightYAxisPlugin);
@@ -5710,35 +5740,89 @@ function annualPredictionBounds(year, label, mean){
   return null;
 }
 
-function annualTooltipFooter(items, total){
-  const chart = items?.[0]?.chart;
-  const year = items?.[0]?.label;
-  const label = chart?.data?.datasets?.some((_, index)=>!chart.isDatasetVisible(index)) ? "Visible total" : "Total";
-  const count = annualPredictionLookup.has(Number(year)) ? `${total.toFixed(2)} expected` : Math.floor(total);
-  return [`${label}: ${count} ${count === 1 ? "flood" : "floods"}`];
+function annualFloodLabel(stages){
+  if(!stages.length) return "";
+  if(stages.length === 3) return "Total floods";
+  return stages[0].label + (stages.length === 2 ? " and " + stages[1].label.toLowerCase() : "") + " floods";
 }
 
+function annualTooltipSize(chart){
+  return Math.max(17, Math.min(21, Math.round(chart.width / 36)));
+}
 
-function syncAnnualYearPicker(chart){
+// Chart.js sizes a tooltip from its lines but does not wrap canvas text.
+// Measure in the actual drawing font so combinations fit on a narrow plot.
+function annualTooltipLines(chart, text, body=false){
+  if(!chart?.ctx) return [text];
+  const ctx = chart.ctx;
+  const size = annualTooltipSize(chart) - (body ? 2 : 0);
+  const room = chart.width - 32;
+  ctx.save();
+  ctx.font = (body ? "600 " : "800 ") + size + "px " + Chart.defaults.font.family;
+  const lines = [];
+  let line = "";
+  // Keep the value with its unit when a two-stage label needs a second line.
+  const words = text.split(" ");
+  const start = words.indexOf("floods:");
+  if(start>0 && ctx.measureText(words.slice(start).join(" ")).width<=room){
+    words.splice(start, words.length-start, words.slice(start).join(" "));
+  }
+  for(const word of words){
+    const next = line ? line + " " + word : word;
+    if(line && ctx.measureText(next).width > room){
+      lines.push(line);
+      line = word;
+    }else line = next;
+  }
+  ctx.restore();
+  if(line) lines.push(line);
+  return lines;
+}
+
+function annualTooltipFooter(items, total){
+  const first = items?.[0];
+  if(!first) return [];
+  const chart = first.chart;
+  const visible = chart?.data.datasets.filter((_,i)=>chart.isDatasetVisible(i));
+  const label = visible ? annualFloodLabel(visible) : "Total floods";
+  if(!label) return [];
+  const count = annualPredictionLookup.has(Number(first.label)) ? total.toFixed(2) + " expected" : String(total);
+  return annualTooltipLines(chart, label + ": " + count);
+}
+
+function syncAnnualYearPicker(chart, {mode}){
+  // Offscreen PNG charts must not change the live selection.
+  if(!chart.canvas?.isConnected) return;
+  // A touch selection can survive a resize without another pointer event.
+  // Rebuild it against the new bars. A filter change dismisses the old value.
+  const active = chart.tooltip?.getActiveElements();
+  if(active?.length){
+    chart.tooltip.setActiveElements([], {x:0,y:0});
+    if(mode === "resize"){
+      const {datasetIndex,index} = active[0];
+      const bar = chart.getDatasetMeta(datasetIndex).data[index];
+      if(bar) chart.tooltip.setActiveElements(active,bar);
+    }
+  }
   const picker = $("annualYearPicker");
   if(!picker) return;
   const visible = chart.data.datasets.filter((_,i)=>chart.isDatasetVisible(i));
+  const label = annualFloodLabel(visible);
   const records = [];
   for(let index=chart.data.labels.length-1; index>=0; index--){
     const year = chart.data.labels[index];
     if(annualPredictionLookup.has(Number(year))) continue;
-    const values = visible.map(ds=>ds.data[index]).filter(Number.isFinite);
-    if(!values.length) continue;
+    const values = visible.map(ds=>ds.data[index]);
+    if(!values.length || !values.every(Number.isFinite)) continue;
     const total = values.reduce((a,b)=>a+b,0);
-    const stage = visible.length === chart.data.datasets.length ? "" :
-      visible.length === 1 ? visible[0].label.toLowerCase() + " " : "visible ";
-    records.push([year, year + " · " + total + " " + stage + (total === 1 ? "flood" : "floods")]);
+    records.push([year, year + " · " + total + (total === 1 ? " flood" : " floods")]);
   }
-  const signature = JSON.stringify(records);
+  const signature = label + JSON.stringify(records);
   if(picker.dataset.records === signature) return;
   const previous = picker.value;
   picker.dataset.records = signature;
-  picker.hidden = !records.length;
+  picker.parentElement.hidden = !records.length;
+  $("annualCountLabel").textContent = label;
   picker.replaceChildren(new Option("Select year", ""), ...records.map(([year,text])=>new Option(text,year)));
   if(records.some(([year])=>String(year) === previous)) picker.value = previous;
 }
@@ -5747,6 +5831,9 @@ function ensureAnnual(){
   if(annualChart) return;
 
   const ctx = $("annualChart");
+  const tickFont = ({chart})=>({size:chart.width < 460 ? 15 : 16});
+  const right = rightFloodAxisConfig();
+  right.ticks.font = tickFont;
 
   annualChart = new Chart(ctx, {
     plugins: [{id:"annualYearPicker", afterUpdate:syncAnnualYearPicker}],
@@ -5797,26 +5884,30 @@ function ensureAnnual(){
         },
 
         tooltip: {
-          mode: "index",
-          intersect: false,
+          mode:"index", intersect:false, displayColors:false, padding:10,
+          backgroundColor:"#080f1d", borderWidth:1, borderColor:"rgba(166,198,239,.38)",
+          titleColor:"#bfdbfe", titleMarginBottom:3, footerMarginTop:3, footerSpacing:2, bodySpacing:3,
+          titleFont:({chart})=>({size:annualTooltipSize(chart)-1,weight:800}),
+          bodyFont:({chart})=>({size:annualTooltipSize(chart)-2,weight:600}),
+          footerFont:({chart})=>({size:annualTooltipSize(chart),weight:800}),
           callbacks: {
-            title: (items) => items?.[0]?.label ?? "",
-            label: (ctx) => {
-              const v = ctx.parsed?.y;
-              if (!Number.isFinite(v)) return null;
-              const year = ctx.label;
-              if(!annualPredictionLookup.has(Number(year))) return "";
-              const value = `${v.toFixed(2)} expected`;
-              const bounds = annualPredictionBounds(year, ctx.dataset.label, v);
-              return bounds
-                ? `${ctx.dataset.label}: ${value} floods (${bounds.low} - ${bounds.high} floods)`
-                : `${ctx.dataset.label}: ${value} floods`;
+            title: items => {
+              const year = items?.[0]?.label ?? "";
+              return annualPredictionLookup.has(Number(year)) ? year + " · Forecast" : year;
             },
-            footer: (items) => {
-              const total = (items || []).reduce((sum, item) => {
-                const v = item.parsed?.y;
-                return sum + (Number.isFinite(v) ? v : 0);
-              }, 0);
+            label: ctx => {
+              const v = ctx.parsed?.y;
+              const year = ctx.label;
+              if(!Number.isFinite(v) || !annualPredictionLookup.has(Number(year))) return "";
+              const bounds = annualPredictionBounds(year, ctx.dataset.label, v);
+              const range = bounds ? bounds.low + "–" + bounds.high : "";
+              const single = ctx.chart.getVisibleDatasetCount() === 1;
+              const text = single ? (range ? "Range: " + range : "") :
+                ctx.dataset.label + ": " + v.toFixed(2) + (range ? " (" + range + ")" : "");
+              return annualTooltipLines(ctx.chart, text, true);
+            },
+            footer: items => {
+              const total = (items || []).reduce((sum,item)=>sum + (Number.isFinite(item.parsed?.y) ? item.parsed.y : 0),0);
               return annualTooltipFooter(items,total);
             }
           }
@@ -5829,19 +5920,19 @@ function ensureAnnual(){
           title:{display:true, text:"Year", color:"rgba(169,182,211,.9)", font:{weight:"900"}},
           ticks: {
             color: "rgba(169,182,211,.9)",
-            maxRotation: 0,
+            font:tickFont, maxRotation:0, autoSkipPadding:12,
             autoSkip: true,
-            maxTicksLimit: context=>Math.min(7, Math.max(2, Math.floor((context.chart.width - 52) / 55)))
+            maxTicksLimit: context=>Math.min(7, Math.max(2, Math.floor((context.chart.width - 52) / 62)))
           },
           grid: { color: "rgba(255,255,255,.06)" }
         },
         y: {
           stacked: true,
           title:{display:true, text:"Floods", color:"rgba(169,182,211,.9)", font:{weight:"900"}},
-          ticks: { color: "rgba(169,182,211,.9)", precision: 0 },
+          ticks: { color: "rgba(169,182,211,.9)", precision:0, font:tickFont },
           grid: { color: "rgba(255,255,255,.06)" }
         },
-        yRight: rightFloodAxisConfig()
+        yRight:right
       }
     }
   });
@@ -7134,7 +7225,8 @@ async function fetchSeaLevelJson(){
       const etag = res.headers?.get?.("etag");
       const hit = fetchSeaLevelJson.cached;
       if(etag && hit?.url === u && hit.etag === etag) return hit;
-      const normalized = normalizeSeaLevelJson(await res.json());
+      const raw = await res.json();
+      const normalized = normalizeSeaLevelJson(raw);
       const {station, datum} = normalized;
       const id = String(station);
       const expectedDatum = GAUGE_TYPE !== "NOAA" && id === String(USGS_SITE) ? "NAVD88" :
@@ -7147,6 +7239,10 @@ async function fetchSeaLevelJson(){
       const monthly = validSeaLevelMonths(normalized);
       if(!monthly.length || new Set(monthly.map(row=>row.month)).size !== monthly.length){
         throw new Error("Sea-level cache has no unique monthly series");
+      }
+      if(u === "data/dashboard_monthly.json" && (id !== USGS_SITE || raw.count !== monthly.length ||
+          raw.monthly?.length !== monthly.length || normalized.daily.length)){
+        throw new Error("Incomplete monthly snapshot");
       }
       const result = { url:u, normalized, monthly, etag };
       // Daily values are needed only while validating the monthly series.
@@ -9478,13 +9574,21 @@ async function refreshDashboardHistory(){
   if(!STATE.obs24Navd?.length) runDashboardRefresh(updateObservedTimeseries);
 }
 
-function refreshDashboard(){
+function refreshLivePanels(){
   runDashboardRefresh(updateAlerts);
   runDashboardRefresh(updateLiveConditions);
   runDashboardRefresh(updateObservedTimeseries);
   runDashboardRefresh(updateForecastTimeseries);
+}
+
+function refreshHistoryPanels(){
   runDashboardRefresh(updateSeaLevelTrends);
   runDashboardRefresh(refreshDashboardHistory);
+}
+
+function refreshDashboard(){
+  refreshLivePanels();
+  refreshHistoryPanels();
 }
 /* end-station:archive-policy */
 
@@ -9915,8 +10019,6 @@ function openAllAccordionsOnLoad(){
 }
 
 
-if(CHARTS_AVAILABLE) initializeDashboardCharts();
-
 // An index-only publication can preserve an older asset manifest. Keep data
 // and alerts responsive while the identical, integrity-pinned Chart.js loads.
 function recoverIndexOnlyCharts(){
@@ -9955,11 +10057,6 @@ function recoverIndexOnlyCharts(){
 async function boot(){
   openAllAccordionsOnLoad();
   renderGaugeStaticText();
-  if(!CHARTS_AVAILABLE){
-    document.documentElement.classList.add("chartsUnavailable");
-    $("chartStatus").hidden = false;
-    recoverIndexOnlyCharts();
-  }
 
   if(datumSelect){
     datumSelect.innerHTML = DATUMS.map(d => `<option value="${d}">${d}</option>`).join("");
@@ -9976,7 +10073,22 @@ async function boot(){
   hookForecastToggles();
   hookDOYControls();
   hookGaugeMapAccordion();
-  refreshDashboard();
+
+  // Get alerts and readings while the deferred chart and tide libraries load.
+  refreshLivePanels();
+  if(document.readyState === "loading"){
+    await new Promise(done=>document.addEventListener("DOMContentLoaded",done,{once:true}));
+  }
+  CHARTS_AVAILABLE = typeof window.Chart === "function";
+  if(CHARTS_AVAILABLE){
+    initializeDashboardCharts();
+    if(STATE.obs24Navd?.length || STATE.pred72Mllw?.length) renderTimeseries();
+  }else{
+    document.documentElement.classList.add("chartsUnavailable");
+    $("chartStatus").hidden = false;
+    recoverIndexOnlyCharts();
+  }
+  refreshHistoryPanels();
 }
 
 const applyBtn = $("applyBtn");
@@ -10843,9 +10955,9 @@ setInterval(()=>{
     } else add("Month",i => labels[i]);
 
     const bounds = id === "annualChart" && positions.some(i => annualSource[i] === "prediction");
-    const suffix = unit ? " ("+unit+")" : "";
+    const suffix = unit && id !== "annualChart" ? " ("+unit+")" : "";
     for(const ds of visible) {
-      const name = datasetName(ds,year);
+      const name = id === "annualChart" ? annualFloodLabel([ds]) : datasetName(ds,year);
       add(name+suffix,i => ds.data[i]);
       if(ds._forecastRange) {
         add(name+" P10"+suffix,i => ds._forecastRange[i]?.[0]);
@@ -10858,7 +10970,8 @@ setInterval(()=>{
       }
     }
     if((id === "annualChart" || id === "monthAvgChart") && visible.length>1) {
-      add("Visible total"+suffix,i => {
+      const sumLabel = id === "annualChart" ? annualFloodLabel(visible) : "Total";
+      add(sumLabel+suffix,i => {
         if(!visible.every(ds => finite(ds.data[i]))) return null;
         if(visible.length === chart.data.datasets.length && finite(chart.$monthAvgTotals?.[i])) return chart.$monthAvgTotals[i];
         return visible.reduce((sum,ds) => sum + ds.data[i],0);

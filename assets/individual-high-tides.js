@@ -8,6 +8,7 @@
   const COUNT_UNIT = "individual-high-tide";
   const METHOD = "individual_high_tides_v3";
   const DASHBOARD_FORMAT = "stone-harbor-dashboard-tides-v1";
+  const COLUMN_FORMAT = "stone-harbor-dashboard-tides-v2";
   const DATE = /^\d{4}-\d{2}-\d{2}$/;
   const localFormatter = new Intl.DateTimeFormat("en-CA", {
     timeZone:"America/New_York", year:"numeric", month:"2-digit", day:"2-digit"
@@ -81,9 +82,56 @@
     }).filter(Boolean);
     return canonicalEvents(events,options);
   }
+  // Relative times and local days compress well in separate columns. Restore
+  // the original rows before the same profile, order and cycle validation.
+  function expandDashboardColumns(json){
+    const {events:columns,count,...metadata} = json;
+    const invalid = () => { throw new Error("Invalid Stone Harbor tide columns."); };
+    if(!Number.isSafeInteger(count) || count<1 || !columns || Array.isArray(columns)) invalid();
+    const {minutes,days,feet,profiles,observed,crests,windows} = columns;
+    if(typeof minutes!=="boolean") invalid();
+    if(![days,feet,profiles,observed,crests].every(c=>Array.isArray(c) && c.length===count) ||
+       !Array.isArray(windows) || windows.length>count) invalid();
+    let day=0, previous=0;
+    const rows=days.map((delta,i)=>{
+      const gap=crests[i], lag=observed[i];
+      if(!Number.isInteger(delta) || (gap!==null && !Number.isSafeInteger(gap)) ||
+         (lag!==null && !Number.isSafeInteger(lag))) invalid();
+      day+=delta;
+      if(gap!==null) previous+=gap*(minutes ? 60 : 1);
+      const crest=gap===null ? null : previous-day*86400;
+      const ms=lag===null ? null : (crest??0)*1000+lag*(minutes ? 60000 : 1);
+      return [day,feet[i],profiles[i],ms,crest,null,null];
+    });
+    let next=0;
+    for(let i=0; i<count; i++){
+      const row=rows[i], exception=windows[next];
+      if(exception?.[0]===i){
+        if(!Array.isArray(exception) || (exception.length!==3 && exception.length!==4)) invalid();
+        row[5]=exception[1];
+        row[6]=exception[2];
+        if(exception.length===4) row.push(exception[3]);
+        next++;
+      }else{
+        // Ordinary tide windows meet halfway between adjacent crests.
+        if(row[4]===null || rows[i+1]?.[4]==null || rows[i-1]?.[4]==null) invalid();
+        row[5]=windowMidpoint(row,rows[i+1]);
+        row[6]=windowMidpoint(row,rows[i-1]);
+      }
+    }
+    if(next!==windows.length) invalid();
+    return {...metadata,format:DASHBOARD_FORMAT,count,events:rows};
+  }
+
+  function windowMidpoint(row, other){
+    if(row[4]===null || other?.[4]==null) return undefined;
+    return (row[4]+other[4]+(other[0]-row[0])*86400)/2;
+  }
+
   // Pages ships the validated, sorted output of normalizeCache. Reject a bad
   // mirror as a unit so the caller can fall back to the complete v3 archive.
   function decodeDashboardTides(json){
+    if(json?.format===COLUMN_FORMAT) json=expandDashboardColumns(json);
     const invalid = () => { throw new Error("Invalid Stone Harbor dashboard tide mirror."); };
     const coverageOK = (rows, monthly) => Array.isArray(rows) && rows.length > 0 && rows.every(row =>
       Number.isInteger(row?.year) && (!monthly || (Number.isInteger(row.month) && row.month >= 1 && row.month <= 12)) &&
@@ -249,5 +297,5 @@
     return {meanRaw:draws*probability,low:q.p05,high:q.p95,median:q.p50,draws,trainingYears,sourceHighTides:byMonth.reduce((sum,a)=>sum+a.length,0)};
   }
 
-  return {COUNT_UNIT,METHOD,DASHBOARD_FORMAT,decodeDashboardTides,parts,localDate,sortTime,canonicalEvents,normalizeCache,yearCounts,calendarIndex365,dailyCounts,monthlyAverages,fitEvents,binomialQuantiles,annualForecast};
+  return {COUNT_UNIT,METHOD,DASHBOARD_FORMAT,COLUMN_FORMAT,windowMidpoint,decodeDashboardTides,parts,localDate,sortTime,canonicalEvents,normalizeCache,yearCounts,calendarIndex365,dailyCounts,monthlyAverages,fitEvents,binomialQuantiles,annualForecast};
 });

@@ -65,10 +65,12 @@ jobs:
             git commit -m "Refresh Stone Harbor tide history and PETSS forecast"
             git push origin HEAD:main
           fi
+      - name: Package the validated chart data for Pages
+        run: node tools/stone_pages_site.js package "$RUNNER_TEMP/stone-dashboard"
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
         with:
-          path: ${{ runner.temp }}/stone-dashboard
+          path: ${{ runner.temp }}/stone-dashboard-public
       - name: Wait for the Pages artifact to be indexed
         env:
           GH_TOKEN: ${{ github.token }}

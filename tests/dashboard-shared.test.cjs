@@ -7,8 +7,8 @@ const {constant, extract, inspectRepo, merge, read, verifyHtml} = require("../to
 
 const root = path.resolve(__dirname,"..");
 const pages = inspectRepo(root);
-const sharedHash = "a23cc91df60290957b2520657feae0135611211cb9b9948d4f4b513cb1487b43";
-const assetHash = "d8d46fc0678277a3e557e94fa32d5aba2c3f551c7f301c2713fa1fadb0a96bc8";
+const sharedHash = "5c088e047e2c26428c1225a10aa2461a94697bcb8f8747c54d29c4f517ef394b";
+const assetHash = "cdcd6a4236313a2d22732c43524a4b31a6e8416de47d2e8351d55426b73a9ae6";
 const archive = JSON.parse(read(path.join(root,"data/peaks_navd88.json")));
 const forecast = JSON.parse(read(path.join(root,"data/future_flood_counts.json")));
 const hour = 3600000;

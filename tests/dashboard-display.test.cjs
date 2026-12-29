@@ -75,6 +75,7 @@ test("annual tooltips display nonzero forecasts and totals as expected counts", 
   const scope = vm.createContext({
     $:() => null,
     Chart:class {
+      getVisibleDatasetCount() { return this.data.datasets.filter((_,i)=>this.isDatasetVisible(i)).length; }
       constructor(_canvas, {data, options}) { Object.assign(this, {data, options}); }
       isDatasetVisible(index) { return !this.data.datasets[index].hidden; }
     },
@@ -87,10 +88,10 @@ test("annual tooltips display nonzero forecasts and totals as expected counts", 
     annualPredictionLookup:new Map([[row.year, row]]),
     FLOOD_STAGE_VIEWS:["minor", "moderate", "major"],
     ANNUAL_VIEW:"total",
-    rightFloodAxisConfig:() => ({}),
+    rightFloodAxisConfig:() => ({ticks:{}}),
     attachChartZoom:() => {}
   });
-  for (const name of ["annualPredictionBounds", "annualTooltipFooter", "syncAnnualYearPicker", "ensureAnnual"]) {
+  for (const name of ["annualPredictionBounds", "annualFloodLabel", "annualTooltipSize", "annualTooltipLines", "annualTooltipFooter", "syncAnnualYearPicker", "ensureAnnual"]) {
     const source = html.match(new RegExp(`^function ${name}\\([^\\n]*\\)\\{[\\s\\S]*?^}(?=\\s*^function )`, "m"))[0];
     vm.runInContext(source, scope);
   }
@@ -100,12 +101,24 @@ test("annual tooltips display nonzero forecasts and totals as expected counts", 
   const items = index => chart.data.datasets.filter((_,i) => chart.isDatasetVisible(i)).map(dataset => ({
     chart, dataset, label:String(chart.data.labels[index]), parsed:{y:dataset.data[index]}
   }));
-  assert.equal(label(items(1)[2]), "Major: 0.17 expected floods (0 - 1 floods)");
-  assert.equal(footer(items(1))[0], "Total: 49.45 expected floods");
+  assert.deepEqual(Array.from(label(items(1)[2])), ["Major: 0.17 (0–1)"]);
+  assert.equal(footer(items(1))[0], "Total floods: 49.45 expected");
   assert.ok(items(0).every(item => label(item) === ""), "the observed year shows its total only");
-  assert.equal(footer(items(0))[0], "Total: 50 floods");
-  chart.data.datasets[1].hidden = true;
-  assert.equal(footer(items(1))[0], "Visible total: 45.61 expected floods");
+  assert.equal(footer(items(0))[0], "Total floods: 50");
+  for (const [indices, text] of [
+    [[0],"Minor floods: 45"], [[1],"Moderate floods: 4"], [[2],"Major floods: 1"],
+    [[0,1],"Minor and moderate floods: 49"], [[0,2],"Minor and major floods: 46"],
+    [[1,2],"Moderate and major floods: 5"], [[0,1,2],"Total floods: 50"], [[],undefined]
+  ]) {
+    chart.data.datasets.forEach((ds,i)=>{ds.hidden=!indices.includes(i);});
+    assert.equal(footer(items(0))[0], text);
+    if (indices.length) {
+      const sum = indices.reduce((n,i)=>n+chart.data.datasets[i].data[1],0);
+      assert.equal(footer(items(1))[0], text.split(":")[0]+": "+sum.toFixed(2)+" expected");
+    }
+  }
+  chart.data.datasets.forEach((ds,i)=>{ds.hidden=i===1;});
+  assert.equal(footer(items(1))[0], "Minor and major floods: 45.61 expected");
 });
 
 test("the legacy Pages entry redirects only Stone Harbor and preserves the query and fragment", () => {

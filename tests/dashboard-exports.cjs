@@ -134,7 +134,7 @@ async function run(browser,mobile) {
     const forecastGate=new Promise(done=>{release=done;});
     await context.route('**/*',async route=>{
       if(/v41|gefs/i.test(new URL(route.request().url()).pathname)) await forecastGate;
-      if(/\/(?:peaks_navd88|dashboard_tides)\.json$/.test(new URL(route.request().url()).pathname)){
+      if(/\/(?:peaks_navd88|dashboard_tides(?:_v2)?)\.json$/.test(new URL(route.request().url()).pathname)){
         await historyGate;
         if(rejectHistory) return route.fulfill({status:503,body:'{}'});
       }
@@ -379,6 +379,7 @@ async function run(browser,mobile) {
       const count=await page.evaluate(id=>Chart.getChart(id).data.labels.length,id);
       assert.equal(csv.length,count+1,id+' missing samples');
       if(id==='annualChart') {
+        assert.deepEqual(csv[0].slice(-4),['Minor floods','Moderate floods','Major floods','Total floods']);
         const column=csv[0].indexOf('Source');
         assert.ok(column>=0);
         assert.ok(csv.slice(1).every(r=>!/^(stoneHarbor|atlanticCity)$/i.test(r[column])),'internal source label leaked');
@@ -387,6 +388,16 @@ async function run(browser,mobile) {
     }
     assert.deepEqual(await state(),before);
     assert.equal(await page.evaluate(()=>Object.keys(Chart.instances).length),charts.length);
+    await click(page.locator('#shorelyLegend-annualChart button').first());
+    const pair=await save('annualChart');
+    assert.deepEqual(pair[0].slice(-3),['Moderate floods','Major floods','Moderate and major floods']);
+    for(const row of pair.slice(1)){
+      if(row.at(-1)!=='')assert.equal(+row.at(-1),Number(row.at(-3))+Number(row.at(-2)));
+    }
+    await save('annualChart','png');
+    await click(page.locator('#annualViewSeg [data-val="minor"]'));
+    assert.equal((await save('annualChart'))[0].at(-1),'Minor floods');
+    await click(page.locator('#annualViewSeg [data-val="total"]'));
     await page.locator('#datumSelect').selectOption('NAVD88');
     const ts=await save('tsChart');
     assert.ok(ts[0].some(h=>h.includes('ft NAVD88')));
