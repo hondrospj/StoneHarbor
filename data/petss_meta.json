@@ -2,9 +2,9 @@
   "stid": "8535581",
   "datum": "MLLW",
   "run_dir": "petss.20270101",
-  "cycle": "t12z",
-  "source_url": "https://nomads.ncep.noaa.gov/pub/data/nccf/com/petss/prod/petss.20270101/petss.t12z.csv.tar.gz",
-  "updated_utc": "2027-01-01T18:39:55.293Z",
+  "cycle": "t18z",
+  "source_url": "https://nomads.ncep.noaa.gov/pub/data/nccf/com/petss/prod/petss.20270101/petss.t18z.csv.tar.gz",
+  "updated_utc": "2027-01-02T00:46:40.269Z",
   "n_points": 223,
   "forecast_product": "TWL",
   "forecast_statistic": "ensemble_mean",
@@ -14,7 +14,7 @@
   "forecast_adjustment_ft": 0,
   "percentile_method": "NOAA-published-ensemble-mean-TWL",
   "notes": "NOAA PETSS ensemble mean total water level (TWL). Issued values are retained without local adjustment, percentile estimation or observation alignment.",
-  "model_time_utc": "2027-01-01T12:00:00.000Z",
-  "forecast_valid_until_utc": "2027-01-05T18:00:00.000Z",
-  "source_archive_sha256": "c1ecbc3a5c3a126d088dccb7cf3076b7626135242fc0b7e16c5fb96a0cc1d9ae"
+  "model_time_utc": "2027-01-01T18:00:00.000Z",
+  "forecast_valid_until_utc": "2027-01-06T00:00:00.000Z",
+  "source_archive_sha256": "eb67cf2715e63c3b65adca88cbc4a0a55d1ff2a5e4747d6d49b75659649c8447"
 }
